@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "minecraft:block/blue_stained_glass",
+    "top": "minecraft:block/light_blue_stained_glass",
+    "side": "minecraft:block/cyan_stained_glass"
+  }
+}

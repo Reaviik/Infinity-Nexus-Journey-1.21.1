@@ -1,0 +1,12 @@
+﻿{
+  "type": "infinity_nexus_farm:furnace",
+  "tier": 3,
+  "energy": 80,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:charcoal", "count": 6, "chance": 1.0 }
+  ],
+  "inputs": [
+    { "ingredient": { "item": "infinity_nexus_farm:wood_log" }, "count": 1, "chance": 1.0 }
+  ]
+}

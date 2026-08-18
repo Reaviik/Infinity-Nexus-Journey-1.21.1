@@ -1,0 +1,12 @@
+﻿{
+  "type": "infinity_nexus_farm:crusher",
+  "tier": 1,
+  "energy": 40,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:raw_gravel", "count": 1, "chance": 1.0 }
+  ],
+  "inputs": [
+    { "ingredient": "infinity_nexus_farm:rich_cobblestone", "count": 1, "chance": 1.0 }
+  ]
+}

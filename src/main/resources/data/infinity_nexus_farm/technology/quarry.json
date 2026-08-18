@@ -1,0 +1,22 @@
+{
+  "id": "quarry",
+  "era": "era_i",
+  "name": "Quarry",
+  "icon": "infinity_nexus_farm:quarry",
+  "unlockCost": [
+    { "item": "minecraft:cobblestone", "count": 64 },
+    { "item": "minecraft:ladder", "count": 16 },
+    { "item": "minecraft:torch", "count": 4 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:stone_pickaxe", "count": 1 },
+    { "item": "minecraft:chest", "count": 2 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "energy_generator"
+  ],
+  "requiredTier": 1,
+  "position": "2:3"
+}

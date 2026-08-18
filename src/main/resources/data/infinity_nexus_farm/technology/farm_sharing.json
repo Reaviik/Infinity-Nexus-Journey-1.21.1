@@ -1,0 +1,26 @@
+{
+  "id": "farm_sharing",
+  "era": "era_v",
+  "name": "Compartilhamento de Farms",
+  "icon": "minecraft:netherite_ingot",
+  "unlockCost": [
+    { "item": "minecraft:netherite_ingot", "count": 2 },
+    { "item": "minecraft:diamond", "count": 16 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:netherite_ingot", "count": 1 },
+    { "item": "minecraft:emerald", "count": 32 }
+  ],
+  "unlockResources": [
+    { "item": "infinity_nexus_farm:copper_coin", "count": 128 }
+  ],
+  "buyResources": [
+    { "item": "infinity_nexus_farm:copper_coin", "count": 256 }
+  ],
+  "requires": [
+    "farm_manager",
+    "auto_collect"
+  ],
+  "requiredTier": 4,
+  "position": "1:5"
+}

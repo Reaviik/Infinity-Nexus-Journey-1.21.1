@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:energy_warehouse/tier1",
+  "era": "era_i",
+  "name": "Energy Warehouse Tier 1",
+  "icon": "minecraft:redstone_block",
+  "requires": ["energy_warehouse"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:copper_coin", "count": 4 } ],
+  "unlockResources": [],
+  "position": "4:3"
+}

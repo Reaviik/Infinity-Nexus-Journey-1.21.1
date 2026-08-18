@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:quarry/tier2",
+  "era": "era_ii",
+  "name": "Quarry Tier 2",
+  "icon": "minecraft:netherrack",
+  "requires": ["quarry"],
+  "requiredTier": 2,
+  "unlockCost": [ { "item": "minecraft:redstone", "count": 4 } ],
+  "unlockResources": [],
+  "position": "3:3"
+}

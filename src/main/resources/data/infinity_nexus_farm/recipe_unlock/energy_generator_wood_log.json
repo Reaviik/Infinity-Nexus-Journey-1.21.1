@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:energy_generator/wood_log",
+  "era": "era_i",
+  "name": "Energy Generator: Wood Log",
+  "icon": "infinity_nexus_farm:wood_log",
+  "requires": ["energy_generator"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:wood_log", "count": 4 } ],
+  "unlockResources": [],
+  "position": "2:1"
+}

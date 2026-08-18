@@ -1,0 +1,11 @@
+{
+  "itemCapacity": 0,
+  "fluidCapacity": 50000,
+  "tierThresholds": [100, 1000, 25000, 300000, 1000000],
+  "render": {
+    "enabled": true,
+    "scale": 0.5,
+    "position": [0.5, 1.2, 0.5],
+    "rotation": { "x": 0, "y": 0, "z": 0, "speed": 0.5 }
+  }
+}

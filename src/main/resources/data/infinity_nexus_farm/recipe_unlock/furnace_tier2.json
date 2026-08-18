@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:furnace/tier2",
+  "era": "era_ii",
+  "name": "Furnace Tier 2",
+  "icon": "infinity_nexus_farm:charcoal",
+  "requires": ["furnace"],
+  "requiredTier": 2,
+  "unlockCost": [ { "item": "infinity_nexus_farm:charcoal", "count": 4 } ],
+  "unlockResources": [],
+  "position": "4:1"
+}

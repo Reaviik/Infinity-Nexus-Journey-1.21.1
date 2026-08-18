@@ -1,0 +1,10 @@
+{
+  "recipe": "infinity_nexus_farm:copper_golem_press/tier1",
+  "era": "era_i",
+  "name": "Copper Golem Press Tier 1",
+  "requires": ["copper_golem_press"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:copper_piece", "count": 4 } ],
+  "unlockResources": [],
+  "position": "2:6"
+}

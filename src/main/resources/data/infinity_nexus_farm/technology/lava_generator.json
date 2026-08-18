@@ -1,0 +1,22 @@
+{
+  "id": "lava_generator",
+  "era": "era_i",
+  "name": "Lava Generator",
+  "icon": "infinity_nexus_farm:lava_generator",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:charcoal", "count": 16 },
+    { "item": "minecraft:bricks", "count": 8 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 12 },
+    { "item": "minecraft:flint_and_steel", "count": 1 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "energy_generator",
+    "quarry"
+  ],
+  "requiredTier": 1,
+  "position": "3:2"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "water_condenser",
+  "era": "era_i",
+  "name": "Water Condenser",
+  "icon": "infinity_nexus_farm:water_condenser",
+  "unlockCost": [
+    { "item": "minecraft:glass", "count": 8 },
+    { "item": "minecraft:iron_ingot", "count": 4 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 8 },
+    { "item": "minecraft:glass", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "energy_generator"
+  ],
+  "requiredTier": 1,
+  "position": "1:2"
+}

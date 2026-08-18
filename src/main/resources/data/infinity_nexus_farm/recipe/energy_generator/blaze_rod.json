@@ -1,0 +1,5 @@
+{
+  "type": "infinity_nexus_farm:energy_generator",
+  "fuel": "minecraft:blaze_rod",
+  "energy": 550
+}

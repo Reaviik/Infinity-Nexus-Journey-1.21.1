@@ -1,0 +1,23 @@
+{
+  "id": "energy_warehouse",
+  "era": "era_i",
+  "name": "Energy Warehouse",
+  "icon": "infinity_nexus_farm:energy_warehouse",
+  "unlockCost": [
+    { "item": "minecraft:redstone", "count": 16 },
+    { "item": "infinity_nexus_farm:charcoal", "count": 0 },
+    { "item": "minecraft:iron_ingot", "count": 12 }
+  ],
+  "buyCost": [
+    { "item": "infinity_nexus_farm:copper_coin", "count": 16 },
+    { "item": "minecraft:gold_ingot", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "copper_golem_press",
+    "energy_generator"
+  ],
+  "requiredTier": 1,
+  "position": "1:7"
+}

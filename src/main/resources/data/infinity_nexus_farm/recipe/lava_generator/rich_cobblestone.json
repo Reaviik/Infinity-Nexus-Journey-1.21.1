@@ -1,0 +1,10 @@
+﻿{
+  "type": "infinity_nexus_farm:lava_generator",
+  "tier": 1,
+  "energy": 150,
+  "lava": 25,
+  "inputs": [
+    { "ingredient": "infinity_nexus_farm:rich_cobblestone", "count": 1, "chance": 1.0 },
+    { "ingredient": "infinity_nexus_farm:charcoal", "count": 1, "chance": 0.2 }
+  ]
+}

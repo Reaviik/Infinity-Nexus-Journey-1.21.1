@@ -1,0 +1,23 @@
+{
+  "id": "copper_golem_press",
+  "era": "era_i",
+  "name": "Copper Golem Press",
+  "icon": "infinity_nexus_farm:copper_golem_press",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:copper_piece", "count": 32 },
+    { "item": "infinity_nexus_farm:wood_log", "count": 12 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 8 },
+    { "item": "minecraft:iron_ingot", "count": 8 },
+    { "item": "minecraft:redstone", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "gravel_washer",
+    "lava_generator"
+  ],
+  "requiredTier": 1,
+  "position": "2:7"
+}

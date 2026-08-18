@@ -1,0 +1,22 @@
+{
+  "id": "gravel_washer",
+  "era": "era_i",
+  "name": "Gravel Washer",
+  "icon": "infinity_nexus_farm:gravel_washer",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:raw_gravel", "count": 32 },
+    { "item": "infinity_nexus_farm:wood_log", "count": 8 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 3 },
+    { "item": "minecraft:black_carpet", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "crusher",
+    "water_condenser"
+  ],
+  "requiredTier": 1,
+  "position": "2:5"
+}

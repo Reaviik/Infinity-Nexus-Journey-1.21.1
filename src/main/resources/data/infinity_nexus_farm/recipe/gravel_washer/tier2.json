@@ -1,0 +1,15 @@
+﻿{
+  "type": "infinity_nexus_farm:gravel_washer",
+  "tier": 2,
+  "energy": 90,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:copper_piece", "count": 3, "chance": 1.0 }
+  ],
+  "inputs": [
+    { "ingredient": "infinity_nexus_farm:raw_gravel", "count": 2, "chance": 1.0 }
+  ],
+  "fluidInputs": [
+    { "fluid": { "fluid": "minecraft:water", "amount": 150 }, "chance": 1.0 }
+  ]
+}

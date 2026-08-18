@@ -1,0 +1,8 @@
+{
+  "multipart": [
+    { "when": { "facing": "east" }, "apply": { "model": "infinity_nexus_farm:block/greenhouse", "y": 90 } },
+    { "when": { "facing": "south" }, "apply": { "model": "infinity_nexus_farm:block/greenhouse", "y": 180 } },
+    { "when": { "facing": "west" }, "apply": { "model": "infinity_nexus_farm:block/greenhouse", "y": 270 } },
+    { "when": { "facing": "north" }, "apply": { "model": "infinity_nexus_farm:block/greenhouse" } }
+  ]
+}

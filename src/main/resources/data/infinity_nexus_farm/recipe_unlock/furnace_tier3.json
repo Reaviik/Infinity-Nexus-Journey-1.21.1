@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:furnace/tier3",
+  "era": "era_iii",
+  "name": "Furnace Tier 3",
+  "icon": "infinity_nexus_farm:charcoal",
+  "requires": ["furnace"],
+  "requiredTier": 3,
+  "unlockCost": [ { "item": "infinity_nexus_farm:charcoal", "count": 16 } ],
+  "unlockResources": [],
+  "position": "4:1"
+}

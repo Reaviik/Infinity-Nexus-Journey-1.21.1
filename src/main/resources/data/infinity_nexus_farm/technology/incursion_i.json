@@ -1,0 +1,14 @@
+{
+  "id": "incursion_i",
+  "era": "era_i",
+  "name": "Incursion I",
+  "icon": "infinity_nexus_farm:shine_silver",
+  "repurchaseAble": 1,
+  "unlockResources": [{ "item": "infinity_nexus_farm:gold_bar", "count": 1 }],
+  "unlockCost": [{ "item": "infinity_nexus_farm:copper_coin", "count": 1 }],
+  "buyResources": [{ "item": "infinity_nexus_farm:shine_silver", "count": 32 }],
+  "buyCost": [{ "item": "infinity_nexus_farm:sun_coin", "count": 250 }],
+  "requires": ["copper_golem_press"],
+  "requiredTier": 1,
+  "position": "4:9"
+}

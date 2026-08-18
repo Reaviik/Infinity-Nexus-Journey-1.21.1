@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:crusher/tier1",
+  "era": "era_i",
+  "name": "Crusher Tier 1",
+  "icon": "infinity_nexus_farm:raw_gravel",
+  "requires": ["crusher"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:rich_cobblestone", "count": 16 } ],
+  "unlockResources": ["infinity_nexus_farm:quarry/tier1"],
+  "position": "2:3"
+}

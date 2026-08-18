@@ -1,0 +1,20 @@
+{
+  "item_settings": {
+    "display_name": {
+      "type": "translatable",
+      "translate": "item.infinity_nexus_farm.guide"
+    },
+    "tooltip_lines": [
+      {
+        "text": "Learn how Infinity Nexus Farm works!",
+        "color": "gray"
+      },
+      {
+        "text": "Hover over machines and recipes to jump to their pages.",
+        "color": "dark_gray"
+      }
+    ],
+    "model": "infinity_nexus_farm:item/guide"
+  },
+  "default_language": "en_us"
+}

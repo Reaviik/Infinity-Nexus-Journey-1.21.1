@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:greenhouse/tier3",
+  "era": "era_iii",
+  "name": "Greenhouse Tier 3",
+  "icon": "infinity_nexus_farm:wood_log",
+  "requires": ["greenhouse"],
+  "requiredTier": 3,
+  "unlockCost": [ { "item": "infinity_nexus_farm:wood_log", "count": 32 } ],
+  "unlockResources": [],
+  "position": "3:1"
+}

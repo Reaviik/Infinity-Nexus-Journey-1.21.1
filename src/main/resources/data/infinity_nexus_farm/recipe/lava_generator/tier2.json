@@ -1,0 +1,9 @@
+{
+  "type": "infinity_nexus_farm:lava_generator",
+  "tier": 2,
+  "energy": 200,
+  "lava": 400,
+  "inputs": [
+    { "ingredient": "minecraft:netherrack", "count": 1, "chance": 1.0 }
+  ]
+}

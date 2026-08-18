@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:energy_generator/coal",
+  "era": "era_i",
+  "name": "Energy Generator: Charcoal",
+  "icon": "infinity_nexus_farm:charcoal",
+  "requires": ["energy_generator", "infinity_nexus_farm:energy_generator/wood_log"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:charcoal", "count": 16 } ],
+  "unlockResources": [],
+  "position": "4:1"
+}

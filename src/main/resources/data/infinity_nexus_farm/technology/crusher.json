@@ -1,0 +1,23 @@
+{
+  "id": "crusher",
+  "era": "era_i",
+  "name": "Crusher",
+  "icon": "infinity_nexus_farm:crusher",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:rich_cobblestone", "count": 32 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 8 },
+    { "item": "minecraft:redstone", "count": 2 },
+    { "item": "minecraft:grindstone", "count": 2 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "energy_generator",
+    "quarry"
+  ],
+  "requiredTier": 1,
+  "position": "2:4"
+}

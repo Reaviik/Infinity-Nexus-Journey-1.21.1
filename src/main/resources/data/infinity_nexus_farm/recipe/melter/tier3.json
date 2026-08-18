@@ -1,0 +1,12 @@
+{
+  "type": "infinity_nexus_farm:melter",
+  "tier": 3,
+  "energy": 100,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:copper_piece", "count": 3, "chance": 1.0 }
+  ],
+  "inputs": [
+    { "ingredient": "infinity_nexus_farm:copper_aggregate", "count": 1, "chance": 1.0 }
+  ]
+}

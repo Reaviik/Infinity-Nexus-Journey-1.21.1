@@ -1,0 +1,7 @@
+﻿{
+  "type": "infinity_nexus_farm:energy_generator",
+  "fuel": {
+    "item": "infinity_nexus_farm:charcoal"
+  },
+  "energy": 260
+}

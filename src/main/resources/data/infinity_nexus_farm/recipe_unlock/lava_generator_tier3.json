@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:lava_generator/tier3",
+  "era": "era_iii",
+  "name": "Lava Generator Tier 3",
+  "icon": "minecraft:netherrack",
+  "requires": ["lava_generator"],
+  "requiredTier": 3,
+  "unlockCost": [ { "item": "minecraft:netherrack", "count": 16 } ],
+  "unlockResources": [],
+  "position": "1:4"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "infinity_nexus_farm:quarry",
+  "tier": 2,
+  "energy": 80,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "minecraft:netherrack", "count": 1, "chance": 1.0 }
+  ],
+  "inputs": [
+    { "ingredient": "minecraft:redstone", "count": 1, "chance": 1.0 }
+  ],
+  "fluidInputs": [
+    { "fluid": { "fluid": "minecraft:lava", "amount": 1 }, "chance": 0.1 },
+    { "fluid": { "fluid": "minecraft:water", "amount": 1 }, "chance": 0.1 }
+  ]
+}

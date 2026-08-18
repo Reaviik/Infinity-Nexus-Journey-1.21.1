@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:melter/tier2",
+  "era": "era_ii",
+  "name": "Melter Tier 2",
+  "icon": "infinity_nexus_farm:copper_piece",
+  "requires": ["melter"],
+  "requiredTier": 2,
+  "unlockCost": [ { "item": "infinity_nexus_farm:copper_aggregate", "count": 32 } ],
+  "unlockResources": ["infinity_nexus_farm:gravel_washer/tier2"],
+  "position": "3:4"
+}

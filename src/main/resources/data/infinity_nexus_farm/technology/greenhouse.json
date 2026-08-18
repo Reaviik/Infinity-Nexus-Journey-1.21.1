@@ -1,0 +1,22 @@
+{
+  "id": "greenhouse",
+  "era": "era_i",
+  "name": "Greenhouse",
+  "icon": "infinity_nexus_farm:greenhouse",
+  "unlockCost": [
+    { "item": "minecraft:oak_sapling", "count": 4 },
+    { "item": "minecraft:cobblestone", "count": 16 },
+    { "item": "minecraft:glass", "count": 4 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:oak_log", "count": 8 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "energy_generator"
+  ],
+  "requiredTier": 1,
+  "position": "3:1"
+}

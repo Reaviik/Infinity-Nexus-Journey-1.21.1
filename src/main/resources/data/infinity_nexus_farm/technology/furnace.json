@@ -1,0 +1,22 @@
+{
+  "id": "furnace",
+  "era": "era_i",
+  "name": "Furnace",
+  "icon": "infinity_nexus_farm:furnace",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:wood_log", "count": 16 },
+    { "item": "minecraft:cobblestone", "count": 24 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:redstone", "count": 4 },
+    { "item": "minecraft:charcoal", "count": 2 },
+    { "item": "minecraft:copper_ingot", "count": 8 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "greenhouse"
+  ],
+  "requiredTier": 1,
+  "position": "4:1"
+}

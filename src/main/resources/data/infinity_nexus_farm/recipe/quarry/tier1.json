@@ -1,0 +1,14 @@
+﻿{
+  "type": "infinity_nexus_farm:quarry",
+  "tier": 1,
+  "energy": 60,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:rich_cobblestone", "count": 1, "chance": 1.0 }
+  ],
+  "inputs": [],
+  "fluidInputs": [
+    { "fluid": { "fluid": "minecraft:lava", "amount": 1 }, "chance": 0.1 },
+    { "fluid": { "fluid": "minecraft:water", "amount": 1 }, "chance": 0.1 }
+  ]
+}

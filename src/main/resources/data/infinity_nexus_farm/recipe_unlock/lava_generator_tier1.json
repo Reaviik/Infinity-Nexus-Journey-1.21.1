@@ -1,0 +1,11 @@
+{
+  "recipe": "infinity_nexus_farm:lava_generator/tier1",
+  "era": "era_i",
+  "name": "Lava Generator Tier 1",
+  "icon": "minecraft:lava_bucket",
+  "requires": ["lava_generator"],
+  "requiredTier": 1,
+  "unlockCost": [ { "item": "infinity_nexus_farm:charcoal", "count": 4 } ],
+  "unlockResources": [],
+  "position": "3:2"
+}

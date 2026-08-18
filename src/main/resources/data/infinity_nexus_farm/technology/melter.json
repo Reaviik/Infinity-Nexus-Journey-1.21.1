@@ -1,0 +1,22 @@
+{
+  "id": "melter",
+  "era": "era_i",
+  "name": "Melter",
+  "icon": "infinity_nexus_farm:melter",
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:copper_aggregate", "count": 32 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 8 },
+    { "item": "minecraft:redstone", "count": 2 },
+    { "item": "minecraft:hopper", "count": 2 }
+  ],
+  "unlockResources": [],
+  "buyResources": [],
+  "requires": [
+    "gravel_washer"
+  ],
+  "requiredTier": 1,
+  "position": "2:6"
+}
