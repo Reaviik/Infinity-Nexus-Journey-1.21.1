@@ -44,7 +44,15 @@ public class TechConfirmationPopup {
             return;
         pendingTech = tech;
         boolean unlocked = PlayerFarmData.isClientTechUnlocked(tech.id());
-        pendingAction = unlocked ? TechnologyActionPacket.Action.BUY : TechnologyActionPacket.Action.UNLOCK;
+        boolean bought = PlayerFarmData.isClientTechBought(tech.id());
+        if (!unlocked) {
+            pendingAction = TechnologyActionPacket.Action.UNLOCK;
+            //TODO
+        //} else if (!bought || tech.repurchaseAble()) {
+        //    pendingAction = TechnologyActionPacket.Action.BUY;
+        } else {
+            pendingAction = null;
+        }
         popupVisible = true;
         addButtons();
     }

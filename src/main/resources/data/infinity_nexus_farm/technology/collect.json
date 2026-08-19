@@ -3,16 +3,18 @@
   "era": "era_ii",
   "name": "Coleta Manual",
   "icon": "minecraft:hopper",
+  "repurchaseAble": 0,
   "unlockCost": [
     { "item": "minecraft:iron_ingot", "count": 8 },
     { "item": "minecraft:redstone", "count": 8 }
   ],
+  "unlockResources": [],
   "buyCost": [
     { "item": "minecraft:gold_ingot", "count": 8 },
     { "item": "minecraft:iron_ingot", "count": 16 }
   ],
-  "unlockResources": [],
   "buyResources": [],
+  "rewardItem": [],
   "requires": [
     "warehouse",
     "copper_golem_press"

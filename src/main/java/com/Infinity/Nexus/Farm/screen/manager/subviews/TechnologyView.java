@@ -223,8 +223,11 @@ public class TechnologyView {
                 tooltip = Component.translatable("gui.farm.tooltip.tech_click_unlock");
             } else if (!bought) {
                 tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy");
+                //TODO Fix
+            //} else if (tech.repurchaseAble()) {
+            //    tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy_again");
             } else {
-                tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy_again");
+                tooltip = Component.translatable("gui.farm.tooltip.tech_already_owned");
             }
             // Linha de dependência sempre presente quando a tecnologia tem dependências
             if (!tech.requires().isEmpty()) {

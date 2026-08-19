@@ -61,12 +61,20 @@ public class FarmDetailsView {
         guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.items", itemCount), DETAIL_X, DETAIL_Y + 50, 0xAAAAAA);
         guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.fluids", fluidCount), DETAIL_X, DETAIL_Y + 62, 0xAAAAAA);
 
-        // Gerador de energia: mostra a energia armazenada no lugar da taxa de produção.
+        // Gerador de energia / Armazém de energia: mostra a energia armazenada no lugar da taxa de produção.
         if (screen.getSelectedBlockEntity() instanceof EnergyGeneratorBlockEntity generator) {
             long stored = generator.getVirtualEnergy();
             guiGraphics.drawString(screen.getFont(),
                     Component.translatable("gui.farm.energy_stored",
                             NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE))),
+                    DETAIL_X, DETAIL_Y + 74, 0xAAAAAA);
+        } else if (screen.getSelectedBlockEntity() instanceof com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity energyWarehouse) {
+            long stored = energyWarehouse.getStoredEnergy();
+            int capacity = energyWarehouse.getEffectiveEnergyCapacity();
+            guiGraphics.drawString(screen.getFont(),
+                    Component.translatable("gui.farm.energy_stored_capacity",
+                            NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE)),
+                            NumberFormatting.compact(capacity)),
                     DETAIL_X, DETAIL_Y + 74, 0xAAAAAA);
         } else {
             guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.prod_rate", selectedFarm.getProductionRate()), DETAIL_X, DETAIL_Y + 74, 0xAAAAAA);

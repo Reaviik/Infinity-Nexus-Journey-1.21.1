@@ -95,8 +95,6 @@ public abstract class FarmBase extends BaseEntityBlock {
                 if (stack.is(Items.BUCKET) && farm.hasBucketableFluid()) {
                     ItemStack filled = farm.extractBucketFluid();
                     if (!filled.isEmpty()) {
-                        // Captura o nome ANTES de addItem: o Inventory.add faz split
-                        // do stack passado, deixando `filled` vazio → getDisplayName() = "Air".
                         Component filledName = filled.getHoverName();
                         stack.shrink(1);
                         if (!player.addItem(filled)) {
@@ -119,7 +117,7 @@ public abstract class FarmBase extends BaseEntityBlock {
                             if (!player.addItem(new ItemStack(Items.BUCKET))) {
                                 player.drop(new ItemStack(Items.BUCKET), false);
                             }
-                            player.sendSystemMessage(Component.translatable("message.farm.bucket_deposited", fluid.getDisplayName()));
+                            player.sendSystemMessage(Component.translatable("message.farm.bucket_deposited", fluid.getHoverName()));
                             return ItemInteractionResult.SUCCESS;
                         }
                     }

@@ -25,16 +25,4 @@ public final class FarmCoreResources {
     public static boolean isCoreItem(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.is(CORE_TAG);
     }
-
-    public static boolean isCoreItemId(String itemId) {
-        if (itemId == null || itemId.isEmpty()) {
-            return false;
-        }
-        ResourceLocation id = ResourceLocation.tryParse(itemId);
-        if (id == null) {
-            return false;
-        }
-        return BuiltInRegistries.ITEM.get(id) != null
-                && BuiltInRegistries.ITEM.getHolder(id).map(h -> h.is(CORE_TAG)).orElse(false);
-    }
 }

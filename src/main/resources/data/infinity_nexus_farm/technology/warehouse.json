@@ -2,17 +2,21 @@
   "id": "warehouse",
   "era": "era_i",
   "name": "Warehouse",
-  "icon": "minecraft:barrel",
+  "icon": "infinity_nexus_farm:warehouse",
+  "repurchaseAble": 10000,
   "unlockCost": [
     { "item": "infinity_nexus_farm:copper_piece", "count": 24 },
     { "item": "minecraft:iron_ingot", "count": 8 }
   ],
+  "unlockResources": [],
   "buyCost": [
     { "item": "infinity_nexus_farm:copper_coin", "count": 16 },
     { "item": "minecraft:barrel", "count": 4 }
   ],
-  "unlockResources": [],
   "buyResources": [],
+  "rewardItem": [
+    { "item": "infinity_nexus_farm:warehouse", "count": 1 }
+  ],
   "requires": [
     "copper_golem_press"
   ],

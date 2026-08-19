@@ -2,6 +2,9 @@
   "itemGroup.infinity_nexus_farm": "§x§9§0§0§0§9§dInfinity Nexus Farm",
 
   "block.infinity_nexus_farm.farm_manager": "Gerenciador da Fazenda",
+
+  "block.infinity_nexus_farm.farm_floor": "Chão de Fabrica",
+
   "block.infinity_nexus_farm.copper_golem_press": "Prensa de Golem de Cobre",
   "block.infinity_nexus_farm.copper_golem_press.description": "Pressiona pedaços de cobre e lava em moedas de cobre conforme o tier",
 
@@ -83,6 +86,7 @@
   "message.farm.unlock_before_buy": "§cLibere a tecnologia antes de comprar a máquina!",
   "message.farm.buy_insufficient": "§cRecursos insuficientes para comprar a máquina!",
   "message.farm.machine_bought": "§aMáquina comprada! Coloque a farm na área do manager.",
+  "message.farm.tech_already_bought": "§cEsta tecnologia não pode ser comprada novamente!",
   "message.farm.requires_tier": "§cEsta tecnologia requer Tier %s do Manager!",
   "message.farm.era_locked": "§cComplete a era anterior primeiro! (%s bloqueada)",
   "message.farm.recipe_not_found": "§cReceita '%s' não encontrada!",
@@ -134,6 +138,7 @@
   "gui.farm.tooltip.tech_click_unlock": "§eClique para liberar",
   "gui.farm.tooltip.tech_click_buy": "§eClique para comprar a máquina",
   "gui.farm.tooltip.tech_click_buy_again": "§eClique para comprar novamente",
+  "gui.farm.tooltip.tech_already_owned": "§aTecnologia já adquirida",
   "gui.farm.tooltip.tech_dependency": "§7Depende de: §f%s",
   "gui.farm.tooltip.recipe_requires_tier": "§cRequer Tier %s do Manager",
   "gui.farm.tooltip.era_locked": "§cComplete a era anterior primeiro",
@@ -192,6 +197,7 @@
   "gui.farm.fluids": "§7Fluidos: §f%s",
   "gui.farm.prod_rate": "§7Taxa Prod.: §f%s / op",
   "gui.farm.energy_stored": "§7Energia Armazenada: §f%s FE",
+  "gui.farm.energy_stored_capacity": "§7Energia: §f%s / %s FE",
   "gui.farm.tier": "§7Tier: %s",
   "gui.farm.processes": "§7Processos: §f%s",
   "gui.farm.button_status": "Status: %s",
@@ -212,6 +218,7 @@
   "overlay.farm.requires": "§6Necessita:",
   "overlay.farm.energy": "§7Energia: §f%s FE/op",
   "overlay.farm.energy_stored": "§7Energia Armazenada: §f%s FE",
+  "overlay.farm.energy_stored_capacity": "§7Energia: §f%s / %s FE",
   "overlay.farm.owned": "§8(%s/%s)",
   "overlay.farm.no_recipe": "§6Nenhuma receita selecionada",
   "overlay.farm.recipe": "§6Receita (%s/%s): §f%s",

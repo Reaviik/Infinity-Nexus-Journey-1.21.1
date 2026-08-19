@@ -1,0 +1,24 @@
+{
+  "id": "farm_floor",
+  "era": "era_i",
+  "name": "Farm Floor",
+  "icon": "infinity_nexus_farm:farm_floor",
+  "repurchaseAble": 50000,
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:copper_coin", "count": 4 }
+  ],
+  "unlockResources": [],
+  "buyCost": [
+    { "item": "minecraft:copper_ingot", "count": 1 },
+    { "item": "minecraft:deepslate", "count": 1 }
+  ],
+  "buyResources": [],
+  "rewardItem": [
+    { "item": "infinity_nexus_farm:farm_floor", "count": 2 }
+  ],
+  "requires": [
+    "copper_golem_press"
+  ],
+  "requiredTier": 1,
+  "position": "2:9"
+}

@@ -3,6 +3,8 @@
 
   "block.infinity_nexus_farm.farm_manager": "Farm Manager",
 
+  "block.infinity_nexus_farm.farm_floor": "Farm Floor",
+
   "block.infinity_nexus_farm.copper_golem_press": "Copper Golem Press",
   "block.infinity_nexus_farm.copper_golem_press.description": "Presses copper pieces and lava into copper coins based on tier",
 
@@ -84,6 +86,7 @@
   "message.farm.unlock_before_buy": "§cUnlock the technology before buying the machine!",
   "message.farm.buy_insufficient": "§cInsufficient resources to buy the machine!",
   "message.farm.machine_bought": "§aMachine bought! Place the farm in the manager area.",
+  "message.farm.tech_already_bought": "§cThis technology cannot be purchased again!",
   "message.farm.requires_tier": "§cThis technology requires Manager Tier %s!",
   "message.farm.era_locked": "§cComplete the previous era first! (%s locked)",
   "message.farm.recipe_not_found": "§cRecipe '%s' not found!",
@@ -135,6 +138,7 @@
   "gui.farm.tooltip.tech_click_unlock": "§eClick to unlock",
   "gui.farm.tooltip.tech_click_buy": "§eClick to buy the machine",
   "gui.farm.tooltip.tech_click_buy_again": "§eClick to buy again",
+  "gui.farm.tooltip.tech_already_owned": "§aTechnology already acquired",
   "gui.farm.tooltip.tech_dependency": "§7Depends on: §f%s",
   "gui.farm.tooltip.recipe_requires_tier": "§cRequires Manager Tier %s",
   "gui.farm.tooltip.recipe_requires": "§cRequires: §f%s",
@@ -193,6 +197,7 @@
   "gui.farm.fluids": "§7Fluids: §f%s",
   "gui.farm.prod_rate": "§7Prod. Rate: §f%s / op",
   "gui.farm.energy_stored": "§7Stored Energy: §f%s FE",
+  "gui.farm.energy_stored_capacity": "§7Energy: §f%s / %s FE",
   "gui.farm.tier": "§7Tier: %s",
   "gui.farm.processes": "§7Processes: §f%s",
   "gui.farm.button_status": "Status: %s",
@@ -213,6 +218,7 @@
   "overlay.farm.requires": "§6Requires:",
   "overlay.farm.energy": "§7Energy: §f%s FE/op",
   "overlay.farm.energy_stored": "§7Stored Energy: §f%s FE",
+  "overlay.farm.energy_stored_capacity": "§7Energy: §f%s / %s FE",
   "overlay.farm.owned": "§8(%s/%s)",
   "overlay.farm.no_recipe": "§6No recipe selected",
   "overlay.farm.recipe": "§6Recipe (%s/%s): §f%s",

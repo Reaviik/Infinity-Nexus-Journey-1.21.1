@@ -3,18 +3,22 @@
   "era": "era_i",
   "name": "Energy Generator",
   "icon": "infinity_nexus_farm:energy_generator",
+  "repurchaseAble": 10000,
   "unlockCost": [
     { "item": "minecraft:oak_log", "count": 12 },
     { "item": "minecraft:cobblestone", "count": 32 },
     { "item": "minecraft:torch", "count": 8 }
   ],
+  "unlockResources": [],
   "buyCost": [
     { "item": "minecraft:copper_ingot", "count": 16 },
     { "item": "minecraft:redstone", "count": 8 },
     { "item": "minecraft:wood_pickaxe", "count": 1 }
   ],
-  "unlockResources": [],
   "buyResources": [],
+  "rewardItem": [
+    { "item": "infinity_nexus_farm:energy_generator", "count": 1 }
+  ],
   "requires": [],
   "requiredTier": 1,
   "position": "2:1"

@@ -3,16 +3,20 @@
   "era": "era_i",
   "name": "Fluid Warehouse",
   "icon": "infinity_nexus_farm:fluid_warehouse",
+  "repurchaseAble": 10000,
   "unlockCost": [
     { "item": "minecraft:glass", "count": 4 },
     { "item": "minecraft:copper_ingot", "count": 2 }
   ],
+  "unlockResources": [],
   "buyCost": [
     { "item": "minecraft:copper_ingot", "count": 4 },
     { "item": "minecraft:glass", "count": 4 }
   ],
-  "unlockResources": [],
   "buyResources": [],
+  "rewardItem": [
+    { "item": "infinity_nexus_farm:fluid_warehouse", "count": 1 }
+  ],
   "requires": [
     "water_condenser",
     "lava_generator"

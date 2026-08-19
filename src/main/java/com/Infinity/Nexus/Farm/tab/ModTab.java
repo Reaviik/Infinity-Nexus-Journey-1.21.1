@@ -37,6 +37,8 @@ public class ModTab {
                         pOutput.accept(ModBlocks.QUARRY);
                         pOutput.accept(ModBlocks.MELTER);
                         //===================================
+                        pOutput.accept(ModBlocks.FARM_FLOOR);
+                        //===================================
                         pOutput.accept(ModItems.COPPER_COIN);
                         pOutput.accept(ModItems.ASTRAL_DIAMOND);
                         pOutput.accept(ModItems.DEW_PEARL);
@@ -45,6 +47,14 @@ public class ModTab {
                         pOutput.accept(ModItems.SHINE_SILVER);
                         pOutput.accept(ModItems.GOLD_BAR);
                         pOutput.accept(ModItems.ETERNAL_PLATINUM);
+                        //===================================
+                        pOutput.accept(ModItems.WOOD_LOG);
+                        pOutput.accept(ModItems.CHARCOAL);
+                        pOutput.accept(ModItems.RICH_COBBLESTONE);
+                        pOutput.accept(ModItems.RAW_GRAVEL);
+                        pOutput.accept(ModItems.COPPER_AGGREGATE);
+                        pOutput.accept(ModItems.COPPER_PIECE);
+
                     })
                     .build());
     public static void register(IEventBus eventBus) {

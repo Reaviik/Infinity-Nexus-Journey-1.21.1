@@ -38,6 +38,7 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
         this.resourceItemCapacity = definition.itemCapacity();
         this.resourceFluidCapacity = definition.fluidCapacity();
         this.maxStorageTypes = definition.maxStorageTypes();
+        this.lastGen = new ItemStack(com.Infinity.Nexus.Farm.block.ModBlocks.ENERGY_WAREHOUSE.get());
     }
 
     @Override
@@ -68,12 +69,12 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
                 this.farmType,
                 this.getProductionRate(),
                 this.status,
-                this.getEnergyPerOperation(),
+                (int) Math.min(this.storedEnergy, Integer.MAX_VALUE),
                 this.worldPosition,
                 this.itemList,
                 this.resourceItemCapacity,
                 this.fluidList,
-                this.resourceFluidCapacity,
+                this.getEffectiveEnergyCapacity(),
                 this.tier,
                 this.totalProcesses,
                 this.lastGen
@@ -84,7 +85,7 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        if (maxReceive <= 0) {
+        if (maxReceive <= 0 || !status) {
             return 0;
         }
         long space = getEffectiveEnergyCapacity() - storedEnergy;
@@ -101,7 +102,7 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        if (maxExtract <= 0 || storedEnergy <= 0) {
+        if (maxExtract <= 0 || storedEnergy <= 0 || !status) {
             return 0;
         }
         int toExtract = (int) Math.min(maxExtract, storedEnergy);
@@ -133,18 +134,16 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
     }
 
     /**
-     * Capacidade efetiva de energia baseada no tier e config.
+     * Capacidade efetiva de energia baseada no tier e na definição da farm.
      * A capacidade base vem do farm_type (energyCapacity) e escala com o tier.
      */
     public int getEffectiveEnergyCapacity() {
-        // Base capacity from farm_type definition
-        int base = resourceItemCapacity > 0 ? resourceItemCapacity : resourceFluidCapacity;
-        // For energy warehouse, we use itemCapacity as energy capacity in farm_type
-        if (base == 0) {
-            base = 100000; // fallback
-        }
-        // Scale with tier: tier 1 = base, tier 2 = 2x, tier 3 = 5x, etc.
-        return base * tier;
+        FarmType farmTypeInfo = FarmTypeRegistry.get(ModFarmTypes.ENERGY_WAREHOUSE_ID);
+        FarmDefinition definition = farmTypeInfo != null
+                ? FarmDefinitionReloadListener.getOrDefault(farmTypeInfo.id(), farmTypeInfo.definition())
+                : FarmDefinition.DEFAULT;
+        int base = definition.energyCapacity() > 0 ? definition.energyCapacity() : 100_000;
+        return base * Math.max(1, this.tier);
     }
 
     /**
@@ -162,18 +161,16 @@ public class EnergyWarehouseBlockEntity extends BaseFarmBlockEntity implements I
     }
 
     /**
-     * Deposita energia do storage virtual de uma farm produtora (ex.: Energy Generator)
-     * para este Energy Warehouse.
+     * Deposita energia neste Energy Warehouse.
      *
      * @return true se pelo menos alguma energia foi depositada
      */
-    public boolean depositEnergyFrom(BaseFarmBlockEntity source) {
-        if (source == null) {
+    public boolean depositEnergyFrom(int amount) {
+        if (amount <= 0 || !status) {
             return false;
         }
-        // Energy generators don't have virtual energy storage - they output directly to manager
-        // This method is for future compatibility if other energy-producing farms are added
-        return false;
+        int accepted = receiveEnergy(amount, false);
+        return accepted > 0;
     }
 
     /**

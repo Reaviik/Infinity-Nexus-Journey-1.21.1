@@ -16,6 +16,6 @@ public class ModBusEvents {
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.FARM_MANAGER_BE.get(), FarmManagerBlockEntity::getItemHandler);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.FARM_MANAGER_BE.get(), FarmManagerBlockEntity::getEnergyStorage);
-
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.ENERGY_WAREHOUSE_BE.get(), (be, side) -> be);
     }
 }

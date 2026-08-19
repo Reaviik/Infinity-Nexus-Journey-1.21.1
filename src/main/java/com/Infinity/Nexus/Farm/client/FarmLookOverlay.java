@@ -99,6 +99,21 @@ public class FarmLookOverlay {
                         Component.translatable("overlay.farm.energy_stored",
                                 NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE))).getString(),
                         TEXT_COLOR, false));
+            } else if (farm instanceof com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity energyWarehouse) {
+                long stored = energyWarehouse.getStoredEnergy();
+                int capacity = energyWarehouse.getEffectiveEnergyCapacity();
+                rows.add(new Row(ItemStack.EMPTY,
+                        Component.translatable("overlay.farm.energy_stored_capacity",
+                                NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE)),
+                                NumberFormatting.compact(capacity)).getString(),
+                        TEXT_COLOR, false));
+            } else if (farm instanceof com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity fluidWarehouse) {
+                for (net.neoforged.neoforge.fluids.FluidStack fluid : fluidWarehouse.getFluidList()) {
+                    if (!fluid.isEmpty()) {
+                        rows.add(new Row(ItemStack.EMPTY,
+                                fluid.getHoverName().getString() + " §7" + fluid.getAmount() + "mB", TEXT_COLOR, false));
+                    }
+                }
             }
         } else {
             RecipeDisplayInfo selected = null;

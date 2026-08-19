@@ -85,7 +85,7 @@ public class TechnologyReloadListener extends SimpleJsonResourceReloadListener {
                 technologies.remove(tech);
                 technologies.add(new Technology(tech.id(), tech.era(), tech.name(), tech.icon(),
                         tech.unlockCost(), tech.buyCost(), tech.unlockResources(), tech.buyResources(),
-                        tech.requires(), tech.requiredTier(), ""));
+                        tech.rewardItem(), tech.requires(), tech.requiredTier(), "", tech.repurchaseAble()));
             }
         }
     }
