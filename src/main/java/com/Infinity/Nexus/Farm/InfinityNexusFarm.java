@@ -7,6 +7,7 @@ import com.Infinity.Nexus.Farm.block.entity.ModBlockEntities;
 import com.Infinity.Nexus.Farm.component.CoreDataComponents;
 import com.Infinity.Nexus.Farm.config.Config;
 import com.Infinity.Nexus.Farm.config.ManagerConfig;
+import com.Infinity.Nexus.Farm.entity.ModEntities;
 import com.Infinity.Nexus.Farm.items.ModItems;
 import com.Infinity.Nexus.Farm.networking.ModMessages;
 import com.Infinity.Nexus.Farm.recipe.ModRecipes;
@@ -44,6 +45,7 @@ public class InfinityNexusFarm {
 
         ModBlockEntities.register(modEventBus);
         ModMenuTypes.register(modEventBus);
+        ModEntities.register(modEventBus);
 
         modEventBus.register(ModMessages.class);
         modEventBus.addListener((RegisterFarmTypeEvent event) -> ModFarmTypes.register(event));

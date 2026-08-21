@@ -37,6 +37,9 @@ public class GreenhouseBlockEntity extends BaseFarmBlockEntity {
 
     private ResourceLocation selectedRecipeId = null;
 
+    /** Inputs de fato consumidos na última operação (para a animação visual). */
+    private List<ItemStack> lastConsumedInputs = new ArrayList<>();
+
     public GreenhouseBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.GREENHOUSE_BE.get(), pos, state);
         this.farmType = "Greenhouse";
@@ -133,11 +136,25 @@ public class GreenhouseBlockEntity extends BaseFarmBlockEntity {
 
         if (!hasRequiredInputs(inventory)) return false;
 
+        lastConsumedInputs = new ArrayList<>();
         for (FarmIngredient input : recipe.inputs()) {
             if (this.level != null && this.level.getRandom().nextDouble() >= input.chance()) continue;
             consumeItem(inventory, input.ingredient(), input.count());
+            ItemStack item = FarmRecipeUtils.getItemFromIngredient(input.ingredient(), Math.max(1, input.count()));
+            if (!item.isEmpty()) {
+                lastConsumedInputs.add(item);
+            }
         }
         return true;
+    }
+
+    /**
+     * Só os inputs que foram de fato consumidos (a chance falha e não consome)
+     * aparecem na animação manager -> greenhouse.
+     */
+    @Override
+    protected List<ItemStack> getConsumedInputsForVisual() {
+        return lastConsumedInputs;
     }
 
     /**

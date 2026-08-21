@@ -36,24 +36,35 @@ public class ModTab {
                         pOutput.accept(ModBlocks.CRUSHER);
                         pOutput.accept(ModBlocks.QUARRY);
                         pOutput.accept(ModBlocks.MELTER);
+                        pOutput.accept(ModBlocks.CANNON);
+                        pOutput.accept(ModBlocks.BALLISTA);
+                        pOutput.accept(ModBlocks.FLETCHER);
+                        pOutput.accept(ModBlocks.TUMBLER);
                         //===================================
                         pOutput.accept(ModBlocks.FARM_FLOOR);
-                        //===================================
-                        pOutput.accept(ModItems.COPPER_COIN);
-                        pOutput.accept(ModItems.ASTRAL_DIAMOND);
-                        pOutput.accept(ModItems.DEW_PEARL);
-                        pOutput.accept(ModItems.EDEN_FRAGMENT);
-                        pOutput.accept(ModItems.SUN_COIN);
-                        pOutput.accept(ModItems.SHINE_SILVER);
-                        pOutput.accept(ModItems.GOLD_BAR);
-                        pOutput.accept(ModItems.ETERNAL_PLATINUM);
-                        //===================================
+                        //ERA I
                         pOutput.accept(ModItems.WOOD_LOG);
                         pOutput.accept(ModItems.CHARCOAL);
                         pOutput.accept(ModItems.RICH_COBBLESTONE);
                         pOutput.accept(ModItems.RAW_GRAVEL);
+                        pOutput.accept(ModItems.DARK_SAND);
                         pOutput.accept(ModItems.COPPER_AGGREGATE);
                         pOutput.accept(ModItems.COPPER_PIECE);
+                        pOutput.accept(ModItems.FLINT_ARROW);
+                        pOutput.accept(ModItems.STONE_CANNON_BALL);
+                        pOutput.accept(ModItems.COPPER_COIN);
+                        //ERA II
+                        pOutput.accept(ModItems.SHINE_SILVER);
+                        pOutput.accept(ModItems.IRON_AGGREGATE);
+                        pOutput.accept(ModItems.SUN_COIN);
+                        pOutput.accept(ModItems.CINNABAR_AGGREGATE);
+                        pOutput.accept(ModItems.MERCURY_FLASK);
+                        pOutput.accept(ModItems.GOLD_AGGREGATE);
+                        pOutput.accept(ModItems.DEW_PEARL);
+                        pOutput.accept(ModItems.GOLD_BAR);
+                        pOutput.accept(ModItems.ASTRAL_DIAMOND);
+                        pOutput.accept(ModItems.ETERNAL_PLATINUM);
+                        pOutput.accept(ModItems.EDEN_FRAGMENT);
 
                     })
                     .build());

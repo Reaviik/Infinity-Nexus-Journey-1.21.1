@@ -5,6 +5,7 @@ import com.Infinity.Nexus.Farm.api.FarmDefinition;
 import com.Infinity.Nexus.Farm.api.FarmDefinitionReloadListener;
 import com.Infinity.Nexus.Farm.api.FarmType;
 import com.Infinity.Nexus.Farm.api.FarmTypeRegistry;
+import com.Infinity.Nexus.Farm.block.common.FarmBase;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
 import com.Infinity.Nexus.Farm.component.FarmResult;
 import com.Infinity.Nexus.Farm.client.PlayerFarmData;
@@ -59,7 +60,7 @@ import java.util.UUID;
  *  - Requer um recurso específico para funcionar além de energia (ex.: energia + água, energia + comida).
  *  - Possui sua própria config: energyPerOperation, energyIncreasedPerLevel, resourceGenerationPerOperation.
  */
-public abstract class BaseFarmBlockEntity extends BlockEntity {
+public abstract class BaseFarmBlockEntity extends BlockEntity implements com.Infinity.Nexus.Farm.raid.AttackableByRaid {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BaseFarmBlockEntity.class);
 
@@ -75,12 +76,18 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
     // Estado / dados da farm
     protected boolean isWorking = false;
     protected boolean status = false;
+    protected boolean locked = false;
     protected int totalProcesses = 0;
     protected int tier = 1;
     protected ItemStack lastGen = ItemStack.EMPTY;
 
     // Dono que colocou a farm (usado para restringir a coleta direta)
     protected UUID ownerUuid = null;
+
+    // Posição do Farm Manager ao qual esta farm está bindada. Farms não bindadas
+    // não são processadas por nenhum manager até serem ativadas na GUI dele.
+    @Nullable
+    protected BlockPos boundManagerPos = null;
 
     // Progresso offline (catch-up): game time do último processamento e backlog pendente.
     // pendingCatchUpProcesses = -1 significa "ainda não calculado após o load".
@@ -111,6 +118,12 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
      * @return FarmResult com os itens/fluidos produzidos e status + dados da farm
      */
     public FarmResult process(IItemHandler managerInventory, IEnergyStorage managerEnergy, IFluidHandler managerFluids) {
+
+        if (isDestroyed()) {
+            isWorking = false;
+            status = false;
+            return new FarmResult(null, null, false, "Farm destruída");
+        }
 
         if (!canProcess(managerInventory, managerEnergy, managerFluids)) {
             isWorking = false;
@@ -148,10 +161,16 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
             return new FarmResult(null, null, false, "Capacidade de fluido atingida");
         }
 
+        // Pré-localiza a origem dos inputs ANTES de consumir (o consumo remove
+        // os itens da origem, então não dá para rastrear depois).
+        captureInputSources();
+
         // Consome inputs obrigatórios (só depois de garantir que a produção cabe).
         if (!consumeRequiredInputs(managerInventory)) {
             return new FarmResult(null, null, false, "Recurso específico insuficiente");
         }
+        // Animação visual: inputs consumidos do manager/warehouse/farm voam até a farm.
+        notifyInputsConsumed();
 
         // Consome os inputs de fluido (com chance por operação).
         if (!consumeFluidInputs(managerFluids)) {
@@ -534,6 +553,9 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         if (resource == null || resource.isEmpty()) {
             return 0;
         }
+        if (locked && !acceptsLockedFluid(resource)) {
+            return 0;
+        }
         int total = getTotalFluidAmount();
         int space = getEffectiveFluidCapacity() - total;
         if (space <= 0) {
@@ -562,6 +584,38 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
             }
         }
         return toFill;
+    }
+
+    /**
+     * Travado ({@link #isLocked()}): só aceita itens do mesmo tipo dos que já
+     * estão armazenados. Storage vazio + travado = nada entra (não muda o tipo
+     * depois que seca).
+     */
+    protected boolean acceptsLockedItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || itemList.isEmpty()) {
+            return false;
+        }
+        for (ItemStack existing : itemList) {
+            if (ItemStack.isSameItemSameComponents(existing, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Travado: só aceita fluidos do mesmo tipo dos que já estão armazenados.
+     */
+    protected boolean acceptsLockedFluid(FluidStack resource) {
+        if (resource == null || resource.isEmpty() || fluidList.isEmpty()) {
+            return false;
+        }
+        for (FluidStack existing : fluidList) {
+            if (existing.getFluid() == resource.getFluid()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -609,25 +663,44 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
     }
 
     /**
-     * Localiza o {@link FarmManagerBlockEntity} responsável por esta farm
-     * (mesmo raio de scan do manager, no mesmo plano).
+     * Localiza o {@link FarmManagerBlockEntity} ao qual esta farm está bindada.
+     * <p>
+     * A farm só responde ao manager bindado na ativação (GUI do manager). Se ainda
+     * não foi ativada (bind vazio) ou o manager bindado sumiu/destruiu, retorna
+     * {@code null} — a farm não é processada.
      */
     @Nullable
     public FarmManagerBlockEntity findManager() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide || boundManagerPos == null) {
             return null;
         }
-        int radius = ManagerConfig.scan_radius;
-        BlockPos center = getBlockPos();
-        for (int x = -radius; x <= radius; x++) {
-            for (int z = -radius; z <= radius; z++) {
-                BlockEntity be = level.getBlockEntity(center.offset(x, 0, z));
-                if (be instanceof FarmManagerBlockEntity manager) {
-                    return manager;
-                }
-            }
+        BlockEntity be = level.getBlockEntity(boundManagerPos);
+        if (be instanceof FarmManagerBlockEntity manager && !manager.isDestroyed()) {
+            return manager;
         }
         return null;
+    }
+
+    // ==================== BIND DE MANAGER ====================
+
+    /** Posição do manager ao qual esta farm está bindada (null = não ativada). */
+    @Nullable
+    public BlockPos getBoundManagerPos() {
+        return boundManagerPos;
+    }
+
+    /** Indica se esta farm está bindada ao manager na posição informada. */
+    public boolean isBoundTo(BlockPos managerPos) {
+        return boundManagerPos != null && boundManagerPos.equals(managerPos);
+    }
+
+    /** Bind desta farm a um manager (ativação pela GUI do manager). */
+    public void setBoundManagerPos(@Nullable BlockPos managerPos) {
+        this.boundManagerPos = managerPos;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
     }
 
     /**
@@ -786,6 +859,101 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
                 return false;
         }
         return true;
+    }
+
+    // ==================== ANIMAÇÃO DE TRANSFERÊNCIA (INPUTS) ====================
+
+    /** Candidatos (item -> origem) capturados ANTES do consumo para a animação. */
+    private List<ItemStack> tossCandidateItems = new ArrayList<>();
+    private List<BlockPos> tossCandidateSources = new ArrayList<>();
+
+    /**
+     * Inputs consumidos nesta operação, para a animação visual manager -> farm.
+     * Default: todos os inputs obrigatórios. Farms com chance de consumo podem
+     * sobrescrever para reportar só o que foi de fato consumido.
+     */
+    protected List<ItemStack> getConsumedInputsForVisual() {
+        List<ItemStack> required = getRequiredInputs();
+        if (required == null) {
+            return new ArrayList<>();
+        }
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack req : required) {
+            if (!req.isEmpty()) {
+                items.add(req);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Pré-localiza a origem de cada input obrigatório ANTES do consumo. Com a
+     * tech farm_sharing a origem pode ser o storage de outra farm ou um
+     * warehouse; sem ela, cai no inventário real do manager.
+     */
+    private void captureInputSources() {
+        tossCandidateItems = new ArrayList<>();
+        tossCandidateSources = new ArrayList<>();
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        FarmManagerBlockEntity manager = findManager();
+        if (manager == null) {
+            return;
+        }
+        for (ItemStack item : getRequiredInputs()) {
+            if (item.isEmpty()) {
+                continue;
+            }
+            boolean already = false;
+            for (ItemStack existing : tossCandidateItems) {
+                if (ItemStack.isSameItemSameComponents(existing, item)) {
+                    already = true;
+                    break;
+                }
+            }
+            if (already) {
+                continue;
+            }
+            tossCandidateItems.add(item);
+            tossCandidateSources.add(manager.locateInputSource(item));
+        }
+    }
+
+    /**
+     * Registra a animação visual dos inputs consumidos voando em arco até a
+     * farm, saindo da origem real (manager, warehouse ou farm compartilhada).
+     * Chamado pelo {@link #process} após consumir os inputs; o manager acumula
+     * e envia em batch no fim do scan.
+     */
+    private void notifyInputsConsumed() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        FarmManagerBlockEntity manager = findManager();
+        if (manager == null) {
+            return;
+        }
+        List<ItemStack> items = getConsumedInputsForVisual();
+        if (items.isEmpty()) {
+            return;
+        }
+        for (ItemStack item : items) {
+            if (item.isEmpty()) {
+                continue;
+            }
+            BlockPos source = null;
+            for (int i = 0; i < tossCandidateItems.size(); i++) {
+                if (ItemStack.isSameItemSameComponents(tossCandidateItems.get(i), item)) {
+                    source = tossCandidateSources.get(i);
+                    break;
+                }
+            }
+            if (source == null) {
+                source = manager.getBlockPos();
+            }
+            manager.addToss(source, worldPosition, item);
+        }
     }
 
     protected boolean hasEnoughItems(IItemHandler inventory, ItemStack required, int amount) {
@@ -1005,6 +1173,23 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /**
+     * Warehouses: quando {@code locked} está ativo, o storage não aceita tipos
+     * novos — se esvaziar, não entra item/líquido/energia diferente do que já
+     * armazenava (se estiver vazio e travado, nada entra).
+     */
+    public boolean isLocked() {
+        return locked;
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
     public UUID getOwnerUuid() {
         return ownerUuid;
     }
@@ -1067,8 +1252,46 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
     }
 
     public void toggleWork() {
+        if (isDestroyed()) {
+            return;
+        }
         status = !status;
         setChanged();
+    }
+
+    // ==================== ESTADO DESTRUÍDO (RAID) ====================
+
+    /** Farm destruída por raid: o bloco continua no mundo mas desativado. */
+    public boolean isDestroyed() {
+        if (level == null) {
+            return false;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        return state.getBlock() instanceof FarmBase && state.getValue(FarmBase.DESTROYED);
+    }
+
+    @Override
+    public boolean isRaidDestroyed() {
+        return isDestroyed();
+    }
+
+    /**
+     * Marca a farm como destruída por raid (state {@code destroyed=true}) sem
+     * remover o bloco: nenhum onRemove, nenhum drop, nenhum evento de quebra —
+     * apenas desativa a máquina. Bloco de proteção não é tocado.
+     */
+    public void destroyByRaid() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        if (state.getBlock() instanceof FarmBase && !state.getValue(FarmBase.DESTROYED)) {
+            level.setBlock(worldPosition, state.setValue(FarmBase.DESTROYED, true), 3);
+        }
+        status = false;
+        isWorking = false;
+        setChanged();
+        level.sendBlockUpdated(worldPosition, state, level.getBlockState(worldPosition), 3);
     }
 
     // ==================== PROGRESSO OFFLINE (CATCH-UP) ====================
@@ -1082,6 +1305,11 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
      */
     private void prepareCatchUp() {
         if (level == null || level.isClientSide || lastProcessGameTime <= 0) {
+            pendingCatchUpProcesses = 0;
+            return;
+        }
+        // Farm destruída por raid não "retroproduz".
+        if (isDestroyed()) {
             pendingCatchUpProcesses = 0;
             return;
         }
@@ -1207,6 +1435,7 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putBoolean("isWorking", isWorking);
         tag.putBoolean("status", status);
+        tag.putBoolean("locked", locked);
         tag.putInt("totalProcesses", totalProcesses);
         tag.putInt("tier", tier);
         tag.putString("farmType", farmType);
@@ -1240,6 +1469,11 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         if (ownerUuid != null) {
             tag.putUUID("farm.owner", ownerUuid);
         }
+        if (boundManagerPos != null) {
+            tag.putInt("farm.boundManagerX", boundManagerPos.getX());
+            tag.putInt("farm.boundManagerY", boundManagerPos.getY());
+            tag.putInt("farm.boundManagerZ", boundManagerPos.getZ());
+        }
         tag.putLong("farm.lastProcessGameTime", lastProcessGameTime);
     }
 
@@ -1248,6 +1482,7 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         isWorking = tag.getBoolean("isWorking");
         status = tag.getBoolean("status");
+        locked = tag.getBoolean("locked");
         totalProcesses = tag.getInt("totalProcesses");
         tier = Math.max(1, tag.getInt("tier"));
         farmType = tag.getString("farmType");
@@ -1282,6 +1517,15 @@ public abstract class BaseFarmBlockEntity extends BlockEntity {
         resourceFluidCapacity = tag.getInt("fluidCapacity");
 
         ownerUuid = tag.hasUUID("farm.owner") ? tag.getUUID("farm.owner") : null;
+
+        if (tag.contains("farm.boundManagerX")) {
+            boundManagerPos = new BlockPos(
+                    tag.getInt("farm.boundManagerX"),
+                    tag.getInt("farm.boundManagerY"),
+                    tag.getInt("farm.boundManagerZ"));
+        } else {
+            boundManagerPos = null;
+        }
 
         // Recalcula o backlog de progresso offline no primeiro drain após o load.
         lastProcessGameTime = tag.getLong("farm.lastProcessGameTime");

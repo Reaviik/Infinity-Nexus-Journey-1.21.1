@@ -83,9 +83,10 @@ public class TechnologyReloadListener extends SimpleJsonResourceReloadListener {
                         "technology '{}' tem position inválida '{}' (esperado \"linha:coluna\" 1-4:1-9); usando posição automática",
                         tech.id(), tech.position());
                 technologies.remove(tech);
-                technologies.add(new Technology(tech.id(), tech.era(), tech.name(), tech.icon(),
+                technologies.add(new Technology(tech.id(), tech.era(), tech.name(), tech.description(), tech.icon(),
                         tech.unlockCost(), tech.buyCost(), tech.unlockResources(), tech.buyResources(),
-                        tech.rewardItem(), tech.requires(), tech.requiredTier(), "", tech.repurchaseAble()));
+                        tech.rewardItem(), tech.requires(), tech.requiredTier(), "", tech.repurchaseAble(),
+                        tech.raidChance(), tech.raidId()));
             }
         }
     }

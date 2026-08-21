@@ -45,11 +45,12 @@ public class RecipeButton extends Button {
     }
 
     /**
-     * Nome exibido no hover: se a receita tem output de item, usa
-     * "Nome do Output + Tier em romano" (ex: "Copper Coin II"); senão cai
-     * para o {@code name} do datapack (ex: "Energy Generator: Blaze Rod").
+     * Nome exibido no hover e no popup de confirmação: se a receita tem output
+     * de item, usa "Nome do Output + Tier em romano" (ex: "Wood Log I"); senão
+     * cai para o {@code name} do datapack (ex: "Energy Generator: Blaze Rod").
+     * O mesmo método é usado no popup para manter o nome consistente.
      */
-    public Component getDisplayName() {
+    public static Component displayName(RecipeUnlock unlock) {
         var level = Minecraft.getInstance().level;
         if (level != null) {
             var holder = level.getRecipeManager().byKey(unlock.recipeId()).orElse(null);
@@ -64,6 +65,10 @@ public class RecipeButton extends Button {
         }
         String name = !unlock.name().isBlank() ? unlock.name() : unlock.recipeId().toString();
         return Component.literal(name);
+    }
+
+    public Component getDisplayName() {
+        return displayName(unlock);
     }
 
     private static String toRoman(int n) {

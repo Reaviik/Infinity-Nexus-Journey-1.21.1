@@ -2,6 +2,7 @@
   "id": "water_condenser",
   "era": "era_i",
   "name": "Water Condenser",
+  "description": "Condenses air into water for your farms.",
   "icon": "infinity_nexus_farm:water_condenser",
   "repurchaseAble": 10000,
   "unlockCost": [

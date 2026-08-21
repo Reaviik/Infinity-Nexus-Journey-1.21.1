@@ -2,6 +2,7 @@
   "id": "warehouse",
   "era": "era_i",
   "name": "Warehouse",
+  "description": "Stores large amounts of items produced by your farms.",
   "icon": "infinity_nexus_farm:warehouse",
   "repurchaseAble": 10000,
   "unlockCost": [
@@ -21,5 +22,5 @@
     "copper_golem_press"
   ],
   "requiredTier": 1,
-  "position": "3:7"
+  "position": "3:6"
 }

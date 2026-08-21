@@ -2,6 +2,7 @@
   "id": "gravel_washer",
   "era": "era_i",
   "name": "Gravel Washer",
+  "description": "Washes raw gravel to extract copper aggregate.",
   "icon": "infinity_nexus_farm:gravel_washer",
   "repurchaseAble": 10000,
   "unlockCost": [
@@ -22,5 +23,5 @@
     "water_condenser"
   ],
   "requiredTier": 1,
-  "position": "2:5"
+  "position": "2:4"
 }

@@ -56,6 +56,12 @@ public final class ModFarmTypes {
     public static final ResourceLocation MELTER_ID =
             ResourceLocation.fromNamespaceAndPath(InfinityNexusFarm.MOD_ID, "melter");
 
+    public static final ResourceLocation FLETCHER_ID =
+            ResourceLocation.fromNamespaceAndPath(InfinityNexusFarm.MOD_ID, "fletcher");
+
+    public static final ResourceLocation TUMBLER_ID =
+            ResourceLocation.fromNamespaceAndPath(InfinityNexusFarm.MOD_ID, "tumbler");
+
     private ModFarmTypes() {
     }
 
@@ -187,6 +193,26 @@ public final class ModFarmTypes {
                 ModBlockEntities.MELTER_BE,
                 ModRecipes.MELTER_RECIPE_TYPE,
                 ModRecipes.MELTER_RECIPE_SERIALIZER,
+                FarmDefinition.DEFAULT
+        ));
+
+        event.register(new FarmType(
+                FLETCHER_ID,
+                "farm_type.infinity_nexus_farm.fletcher",
+                ModBlocks.FLETCHER,
+                ModBlockEntities.FLETCHER_BE,
+                ModRecipes.FLETCHER_RECIPE_TYPE,
+                ModRecipes.FLETCHER_RECIPE_SERIALIZER,
+                FarmDefinition.DEFAULT
+        ));
+
+        event.register(new FarmType(
+                TUMBLER_ID,
+                "farm_type.infinity_nexus_farm.tumbler",
+                ModBlocks.TUMBLER,
+                ModBlockEntities.TUMBLER_BE,
+                ModRecipes.TUMBLER_RECIPE_TYPE,
+                ModRecipes.TUMBLER_RECIPE_SERIALIZER,
                 FarmDefinition.DEFAULT
         ));
     }

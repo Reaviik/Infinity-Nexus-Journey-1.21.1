@@ -17,6 +17,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -223,9 +225,8 @@ public class TechnologyView {
                 tooltip = Component.translatable("gui.farm.tooltip.tech_click_unlock");
             } else if (!bought) {
                 tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy");
-                //TODO Fix
-            //} else if (tech.repurchaseAble()) {
-            //    tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy_again");
+            } else if (tech.canPurchase(PlayerFarmData.getClientTechPurchaseCount(tech.id()))) {
+                tooltip = Component.translatable("gui.farm.tooltip.tech_click_buy_again");
             } else {
                 tooltip = Component.translatable("gui.farm.tooltip.tech_already_owned");
             }
@@ -236,11 +237,14 @@ public class TechnologyView {
                         .append(Component.literal("\n"))
                         .append(Component.translatable("gui.farm.tooltip.tech_dependency", TechnologyRegistry.getRequiredNames(tech)));
             }
-            // Nome da tecnologia sempre em primeiro lugar
-            tooltip = Component.empty()
-                    .append(Component.literal(tech.name()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                    .append(Component.literal("\n"))
-                    .append(tooltip);
+// Nome da tecnologia sempre em primeiro lugar, seguido da descrição
+            MutableComponent base = Component.empty()
+                    .append(Component.literal(tech.name()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+            if (!tech.description().isBlank()) {
+                base = base.append(Component.literal("\n"))
+                        .append(Component.literal(tech.description()).withStyle(ChatFormatting.GRAY));
+            }
+            tooltip = base.append(Component.literal("\n")).append(tooltip);
             button.setTooltip(Tooltip.create(tooltip));
             screen.addManagedWidget(button);
             techButtons.add(button);
@@ -286,11 +290,14 @@ public class TechnologyView {
                         .append(Component.literal("\n"))
                         .append(Component.translatable("gui.farm.tooltip.tech_dependency", RecipeUnlockRegistry.getRequiredNames(unlock)));
             }
-            // Nome da receita sempre em primeiro lugar (output + tier romano)
-            tooltip = Component.empty()
-                    .append(button.getDisplayName().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
-                    .append(Component.literal("\n"))
-                    .append(tooltip);
+// Nome da receita sempre em primeiro lugar (output + tier romano), seguido da descrição
+            MutableComponent base = Component.empty()
+                    .append(button.getDisplayName().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+            if (!unlock.description().isBlank()) {
+                base = base.append(Component.literal("\n"))
+                        .append(Component.literal(unlock.description()).withStyle(ChatFormatting.GRAY));
+            }
+            tooltip = base.append(Component.literal("\n")).append(tooltip);
             button.setTooltip(Tooltip.create(tooltip));
             screen.addManagedWidget(button);
             recipeButtons.add(button);

@@ -336,7 +336,7 @@ Caminho: `data/<namespace>/technology/<id>.json`
 | `requires` | string[] | Tecnologias que devem estar desbloqueadas antes. |
 | `requiredTier` | int | Tier mínimo do manager para desbloquear. |
 | `position` | string | Posição na grid da GUI (`"linha:coluna"`, 1-based, 4×9). |
-| `repurchaseAble` | boolean/int | Opcional (padrão: false). Se true ou 1, permite recomprar a máquina/incursão múltiplas vezes. |
+| `repurchaseAble` | boolean/int | Opcional (padrão: 1). Número máximo de compras da máquina/incursão. `0`/`false` = compra única; `-1`/`true` = ilimitado (ex.: `10000` na prática). |
 
 ### Desbloqueio de Receitas
 

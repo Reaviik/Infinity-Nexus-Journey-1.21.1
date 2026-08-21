@@ -2,6 +2,7 @@ package com.Infinity.Nexus.Farm.networking.packet;
 
 import com.Infinity.Nexus.Farm.InfinityNexusFarm;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.WarehouseBlockEntity;
 import io.netty.buffer.ByteBuf;
@@ -26,7 +27,8 @@ public record WarehouseActionPacket(BlockPos warehousePos, Action action, String
     public enum Action {
         CLEAR,
         COLLECT,
-        STORE
+        STORE,
+        LOCK
     }
 
     public static final Type<WarehouseActionPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InfinityNexusFarm.MOD_ID, "warehouse_action"));
@@ -66,8 +68,9 @@ public record WarehouseActionPacket(BlockPos warehousePos, Action action, String
 
             switch (packet.action()) {
                 case CLEAR -> clear(serverPlayer, be, warehouse);
-                case COLLECT -> collect(serverPlayer, be, warehouse);
+                case COLLECT -> collect(serverPlayer, be, warehouse, packet.itemId());
                 case STORE -> store(serverPlayer, be, warehouse, packet.itemId());
+                case LOCK -> toggleLock(serverPlayer, warehouse);
             }
         });
     }
@@ -83,12 +86,22 @@ public record WarehouseActionPacket(BlockPos warehousePos, Action action, String
             if (cleared > 0) {
                 player.sendSystemMessage(Component.translatable("message.farm.warehouse_cleared"));
             }
+        } else if (be instanceof EnergyWarehouseBlockEntity energyWarehouse) {
+            long cleared = energyWarehouse.clearEnergy();
+            if (cleared > 0) {
+                player.sendSystemMessage(Component.translatable("message.farm.warehouse_cleared"));
+            }
         }
     }
 
-    private static void collect(ServerPlayer player, BlockEntity be, BaseFarmBlockEntity warehouse) {
+    private static void collect(ServerPlayer player, BlockEntity be, BaseFarmBlockEntity warehouse, String itemId) {
         if (be instanceof WarehouseBlockEntity itemWarehouse) {
-            int collected = itemWarehouse.collectCoreItemsToPlayer(player);
+            int collected;
+            if (itemId != null && !itemId.isEmpty()) {
+                collected = itemWarehouse.collectItemToPlayer(player, itemId);
+            } else {
+                collected = itemWarehouse.collectCoreItemsToPlayer(player);
+            }
             if (collected > 0) {
                 player.sendSystemMessage(Component.translatable("message.farm.warehouse_collected", collected));
             } else {
@@ -109,11 +122,21 @@ public record WarehouseActionPacket(BlockPos warehousePos, Action action, String
             int stored = itemWarehouse.storeFromPlayerData(player, itemId);
             if (stored > 0) {
                 player.sendSystemMessage(Component.translatable("message.farm.warehouse_stored", stored));
+            } else if (itemWarehouse.isLockedItemReserved(itemId)) {
+                player.sendSystemMessage(Component.translatable("message.farm.warehouse_item_reserved"));
             } else {
                 player.sendSystemMessage(Component.translatable("message.farm.warehouse_store_empty"));
             }
         } else {
             player.sendSystemMessage(Component.translatable("message.farm.warehouse_store_fluid_unavailable"));
         }
+    }
+
+    private static void toggleLock(ServerPlayer player, BaseFarmBlockEntity warehouse) {
+        boolean nowLocked = !warehouse.isLocked();
+        warehouse.setLocked(nowLocked);
+        player.sendSystemMessage(Component.translatable(nowLocked
+                ? "message.farm.warehouse_locked"
+                : "message.farm.warehouse_unlocked"));
     }
 }

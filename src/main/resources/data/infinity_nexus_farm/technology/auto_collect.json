@@ -2,7 +2,8 @@
   "id": "auto_collect",
   "era": "era_iv",
   "name": "Autocoleta",
-  "icon": "infinity_nexus_farm:redstone",
+  "description": "Coleta automaticamente os itens produzidos pelas farms.",
+  "icon": "minecraft:redstone",
   "repurchaseAble": 0,
   "unlockCost": [
     { "item": "minecraft:gold_ingot", "count": 8 },

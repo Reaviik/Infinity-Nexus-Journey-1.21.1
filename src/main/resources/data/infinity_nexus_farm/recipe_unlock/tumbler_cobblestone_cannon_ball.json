@@ -1,0 +1,14 @@
+﻿{
+  "recipe": "infinity_nexus_farm:tumbler/cobblestone_cannon_ball",
+  "era": "era_i",
+  "name": "Tumbler: Stone Cannon Ball",
+  "description": "Polishes cobblestone into stone cannon balls.",
+  "icon": "infinity_nexus_farm:stone_cannon_ball",
+  "requires": ["tumbler"],
+  "requiredTier": 1,
+  "unlockCost": [
+    { "item": "minecraft:cobblestone", "count": 64 }
+  ],
+  "unlockResources": [],
+  "position": "3:8"
+}

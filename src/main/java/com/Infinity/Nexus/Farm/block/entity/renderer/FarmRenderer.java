@@ -7,6 +7,7 @@ import com.Infinity.Nexus.Farm.api.FarmType;
 import com.Infinity.Nexus.Farm.api.FarmTypeRegistry;
 import com.Infinity.Nexus.Farm.api.ItemRenderConfig;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
+import com.Infinity.Nexus.Farm.client.FarmToss;
 import com.Infinity.Nexus.Farm.config.Config;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -29,6 +30,12 @@ public class FarmRenderer implements BlockEntityRenderer<BaseFarmBlockEntity> {
     @Override
     public void render(BaseFarmBlockEntity pBlockEntity, float pPartialTick, PoseStack pPoseStack,
                        MultiBufferSource pBufferSource, int pPackedLight, int pPackedOverlay) {
+
+        // Farm destruída por raid: renderiza SÓ o overlay escuro (multipart no
+        // blockstate), sem o item virtual "voando" por cima.
+        if (pBlockEntity.isDestroyed()) {
+            return;
+        }
 
         // Verificação mais leve possível
         if (MC.player == null ||
@@ -90,6 +97,10 @@ public class FarmRenderer implements BlockEntityRenderer<BaseFarmBlockEntity> {
         );
 
         pPoseStack.popPose();
+
+        // Itens "voando" em arco entre a farm e o manager (consumo de input /
+        // depósito da produção), implementado em todas as farms.
+        FarmToss.renderForFarm(pBlockEntity, pPartialTick, pPoseStack, pBufferSource, pPackedLight, pPackedOverlay);
     }
 
     @Override

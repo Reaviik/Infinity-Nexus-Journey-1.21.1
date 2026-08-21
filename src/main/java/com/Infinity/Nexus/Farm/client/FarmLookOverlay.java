@@ -2,6 +2,8 @@ package com.Infinity.Nexus.Farm.client;
 
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.EnergyGeneratorBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.networking.packet.CycleRecipePacket;
 import com.Infinity.Nexus.Farm.recipe.RecipeDisplayInfo;
 import com.Infinity.Nexus.Farm.screen.manager.utils.NumberFormatting;
@@ -14,6 +16,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -73,49 +76,57 @@ public class FarmLookOverlay {
                 farm.getFarmType() + "  " + Component.translatable("gui.farm.tier", farm.getTier()).getString(),
                 TITLE_COLOR, false));
 
+        // Seção "Armazenado": o que o clique vai depositar nos warehouses.
+        // Sempre exibida, com ou sem receitas desbloqueadas, para o popup ser
+        // coerente com a interação.
+        boolean anyStored = false;
+        for (ItemStack stored : farm.getItemList()) {
+            if (stored.isEmpty())
+                continue;
+            rows.add(new Row(stored,
+                    stored.getHoverName().getString() + " §7x" + stored.getCount(), TEXT_COLOR, true));
+            anyStored = true;
+        }
+        for (FluidStack fluid : farm instanceof FluidWarehouseBlockEntity fluidWarehouse
+                ? fluidWarehouse.getDisplayFluids() : farm.getFluidList()) {
+            if (fluid.isEmpty())
+                continue;
+            rows.add(new Row(ItemStack.EMPTY,
+                    fluid.getHoverName().getString() + " §7" + fluid.getAmount() + "mB", TEXT_COLOR, false));
+            anyStored = true;
+        }
+        if (!anyStored && !farm.getLastGen().isEmpty()) {
+            ItemStack last = farm.getLastGen();
+            rows.add(new Row(last,
+                    last.getHoverName().getString() + " §7x" + last.getCount(), TEXT_COLOR, true));
+            anyStored = true;
+        }
+        if (farm instanceof EnergyGeneratorBlockEntity generator) {
+            long stored = generator.getVirtualEnergy();
+            rows.add(new Row(ItemStack.EMPTY,
+                    Component.translatable("overlay.farm.energy_stored",
+                            NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE))).getString(),
+                    TEXT_COLOR, false));
+            anyStored = true;
+        } else if (farm instanceof EnergyWarehouseBlockEntity energyWarehouse) {
+            long stored = energyWarehouse.getStoredEnergy();
+            int capacity = energyWarehouse.getEffectiveEnergyCapacity();
+            rows.add(new Row(ItemStack.EMPTY,
+                    Component.translatable("overlay.farm.energy_stored_capacity",
+                            NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE)),
+                            NumberFormatting.compact(capacity)).getString(),
+                    TEXT_COLOR, false));
+            anyStored = true;
+        }
+        if (anyStored) {
+            rows.add(1, new Row(ItemStack.EMPTY,
+                    Component.translatable("overlay.farm.stored").getString(), SECTION_COLOR, false));
+        }
+
         List<RecipeDisplayInfo> available = farm.getRecipeDisplayInfoList().stream()
                 .filter(info -> PlayerFarmData.isClientRecipeUnlocked(info.id()))
                 .toList();
-        if (available.isEmpty()) {
-            rows.add(new Row(ItemStack.EMPTY,
-                    Component.translatable("overlay.farm.stored").getString(), SECTION_COLOR, false));
-            boolean any = false;
-            for (ItemStack stored : farm.getItemList()) {
-                if (stored.isEmpty())
-                    continue;
-                rows.add(new Row(stored,
-                        stored.getHoverName().getString() + " §7x" + stored.getCount(), TEXT_COLOR, true));
-                any = true;
-            }
-            if (!any && !farm.getLastGen().isEmpty()) {
-                ItemStack last = farm.getLastGen();
-                rows.add(new Row(last,
-                        last.getHoverName().getString() + " §7x" + last.getCount(), TEXT_COLOR, true));
-            }
-
-            if (farm instanceof EnergyGeneratorBlockEntity generator) {
-                long stored = generator.getVirtualEnergy();
-                rows.add(new Row(ItemStack.EMPTY,
-                        Component.translatable("overlay.farm.energy_stored",
-                                NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE))).getString(),
-                        TEXT_COLOR, false));
-            } else if (farm instanceof com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity energyWarehouse) {
-                long stored = energyWarehouse.getStoredEnergy();
-                int capacity = energyWarehouse.getEffectiveEnergyCapacity();
-                rows.add(new Row(ItemStack.EMPTY,
-                        Component.translatable("overlay.farm.energy_stored_capacity",
-                                NumberFormatting.compact((int) Math.min(stored, Integer.MAX_VALUE)),
-                                NumberFormatting.compact(capacity)).getString(),
-                        TEXT_COLOR, false));
-            } else if (farm instanceof com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity fluidWarehouse) {
-                for (net.neoforged.neoforge.fluids.FluidStack fluid : fluidWarehouse.getFluidList()) {
-                    if (!fluid.isEmpty()) {
-                        rows.add(new Row(ItemStack.EMPTY,
-                                fluid.getHoverName().getString() + " §7" + fluid.getAmount() + "mB", TEXT_COLOR, false));
-                    }
-                }
-            }
-        } else {
+        if (!available.isEmpty()) {
             RecipeDisplayInfo selected = null;
             int selectedIndex = -1;
             String selectedId = farm.getSelectedRecipeId();
@@ -242,7 +253,14 @@ public class FarmLookOverlay {
             return;
         if (!(hit instanceof BlockHitResult blockHit))
             return;
-        if (!(mc.level.getBlockEntity(blockHit.getBlockPos()) instanceof BaseFarmBlockEntity))
+        if (!(mc.level.getBlockEntity(blockHit.getBlockPos()) instanceof BaseFarmBlockEntity farm))
+            return;
+        // Scroll só troca receita quando o popup mostra a seção de receitas
+        // (farms com receitas desbloqueadas). Warehouse e farms sem receitas
+        // não devem enviar packet.
+        boolean hasRecipes = farm.getRecipeDisplayInfoList().stream()
+                .anyMatch(info -> PlayerFarmData.isClientRecipeUnlocked(info.id()));
+        if (!hasRecipes)
             return;
 
         double delta = event.getScrollDeltaY();

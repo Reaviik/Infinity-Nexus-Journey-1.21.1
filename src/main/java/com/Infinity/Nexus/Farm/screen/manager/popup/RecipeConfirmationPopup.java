@@ -2,12 +2,15 @@ package com.Infinity.Nexus.Farm.screen.manager.popup;
 
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlock;
 import com.Infinity.Nexus.Farm.screen.manager.ManagerScreen;
+import com.Infinity.Nexus.Farm.screen.manager.components.RecipeButton;
 import com.Infinity.Nexus.Farm.screen.manager.utils.ResourceCounter;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -72,7 +75,43 @@ public class RecipeConfirmationPopup {
         if (pendingUnlock == null)
             return POPUP_HEIGHT;
         int lineCount = pendingUnlock.unlockCost().size() + pendingUnlock.unlockResources().size();
-        return POPUP_HEIGHT + Math.max(0, lineCount - 4) * 16;
+        int textLines = (hasSecondaryName() ? 1 : 0) + wrapDescription(pendingUnlock.description()).size();
+        return POPUP_HEIGHT + Math.max(0, lineCount - 4) * 16 + textLines * 9 + 4;
+    }
+
+    private boolean hasSecondaryName() {
+        if (pendingUnlock == null)
+            return false;
+        String datapackName = pendingUnlock.name();
+        return !datapackName.isBlank() && !datapackName.equals(RecipeButton.displayName(pendingUnlock).getString());
+    }
+
+    /**
+     * Quebra a descrição em linhas que cabem dentro do popup.
+     */
+    private List<String> wrapDescription(String text) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isBlank())
+            return lines;
+        Font font = screen.getFont();
+        int maxWidth = POPUP_WIDTH - 16;
+        for (String paragraph : text.split("\n")) {
+            StringBuilder current = new StringBuilder();
+            for (String word : paragraph.split(" ")) {
+                String trial = current.isEmpty() ? word : current + " " + word;
+                if (font.width(trial) > maxWidth && !current.isEmpty()) {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                    current.append(word);
+                } else {
+                    current.setLength(0);
+                    current.append(trial);
+                }
+            }
+            if (!current.isEmpty())
+                lines.add(current.toString());
+        }
+        return lines;
     }
 
     private void confirm() {
@@ -113,13 +152,26 @@ public class RecipeConfirmationPopup {
         guiGraphics.fill(px, py, px + 1, py + popupHeight, 0xFFAAAAAA);
         guiGraphics.fill(px + POPUP_WIDTH - 1, py, px + POPUP_WIDTH, py + popupHeight, 0xFFAAAAAA);
 
-        String displayName = !pendingUnlock.name().isBlank()
-                ? pendingUnlock.name()
-                : pendingUnlock.recipeId().toString();
+        // Nome consistente com o botão da receita (ex: "Wood Log I") + descrição.
+        Component displayName = RecipeButton.displayName(pendingUnlock);
         guiGraphics.drawString(screen.getFont(),
-                Component.translatable("gui.farm.popup.recipe_unlock_title", displayName), px + 8, py + 6, 0xFFFFFF);
+                Component.translatable("gui.farm.popup.recipe_unlock_title", displayName.getString()), px + 8, py + 6, 0xFFFFFF);
 
-        int lineY = py + 22;
+        int lineY = py + 18;
+
+        // Nome do datapack como linha secundária quando difere do nome de exibição
+        // (ex: "Greenhouse Tier 1"), para o player saber qual receita está liberando.
+        if (hasSecondaryName()) {
+            guiGraphics.drawString(screen.getFont(), Component.literal("§7" + pendingUnlock.name()), px + 8, lineY, 0xAAAAAA);
+            lineY += 9;
+        }
+
+        for (String line : wrapDescription(pendingUnlock.description())) {
+            guiGraphics.drawString(screen.getFont(), Component.literal("§7" + line), px + 8, lineY, 0xAAAAAA);
+            lineY += 9;
+        }
+
+        lineY += 4;
 
         for (ItemStack cost : costs) {
             int owned = resourceCounter.countPlayerItems(cost);

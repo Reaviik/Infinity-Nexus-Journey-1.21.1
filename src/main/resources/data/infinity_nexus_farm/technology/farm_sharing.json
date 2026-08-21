@@ -2,6 +2,7 @@
   "id": "farm_sharing",
   "era": "era_v",
   "name": "Compartilhamento de Farms",
+  "description": "Permite que outros jogadores usem as suas farms conectadas.",
   "icon": "minecraft:netherite_ingot",
   "repurchaseAble": 0,
   "unlockCost": [
@@ -20,7 +21,6 @@
   ],
   "rewardItem": [],
   "requires": [
-    "farm_manager",
     "auto_collect"
   ],
   "requiredTier": 4,

@@ -7,6 +7,8 @@ import com.Infinity.Nexus.Farm.api.FarmType;
 import com.Infinity.Nexus.Farm.api.FarmTypeRegistry;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +36,13 @@ import java.util.List;
  */
 public class FluidWarehouseBlockEntity extends BaseFarmBlockEntity implements IFluidHandler {
 
+    /**
+     * Fluido "preso" pelo lock ({@code setLocked(true)}). Guarda APENAS o tipo
+     * (amount 0): enquanto travado, só este fluido entra/sai — mesmo depois que
+     * o armazém esvaziar, a GUI continua exibindo-o com quantidade 0.
+     */
+    protected FluidStack lockedFluid = FluidStack.EMPTY;
+
     public FluidWarehouseBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FLUID_WAREHOUSE_BE.get(), pos, state);
         this.farmType = "Fluid Warehouse";
@@ -44,6 +53,60 @@ public class FluidWarehouseBlockEntity extends BaseFarmBlockEntity implements IF
         this.resourceFluidCapacity = definition.fluidCapacity();
         this.resourceItemCapacity = definition.itemCapacity();
         this.maxStorageTypes = definition.maxStorageTypes();
+    }
+
+    public FluidStack getLockedFluid() {
+        return lockedFluid;
+    }
+
+    /**
+     * Lista de fluidos para exibição na GUI: os fluidos armazenados + o fluido
+     * travado com quantidade 0 quando o armazém estiver vazio e travado.
+     */
+    public List<FluidStack> getDisplayFluids() {
+        List<FluidStack> result = new ArrayList<>();
+        for (FluidStack stack : fluidList) {
+            if (!stack.isEmpty()) {
+                result.add(stack);
+            }
+        }
+        if (result.isEmpty() && locked && !lockedFluid.isEmpty()) {
+            result.add(lockedFluid.copyWithAmount(0));
+        }
+        return result;
+    }
+
+    @Override
+    public void setLocked(boolean locked) {
+        super.setLocked(locked);
+        if (locked) {
+            if (lockedFluid.isEmpty()) {
+                for (FluidStack stack : fluidList) {
+                    if (!stack.isEmpty()) {
+                        lockedFluid = stack.copyWithAmount(0);
+                        break;
+                    }
+                }
+            }
+        } else {
+            lockedFluid = FluidStack.EMPTY;
+        }
+    }
+
+    /**
+     * Travado: só aceita o fluido preso ({@link #lockedFluid}), mesmo com o
+     * armazém vazio. Sem fluido preso, cai no comportamento da base (só o tipo
+     * já armazenado).
+     */
+    @Override
+    protected boolean acceptsLockedFluid(FluidStack resource) {
+        if (resource == null || resource.isEmpty()) {
+            return false;
+        }
+        if (!lockedFluid.isEmpty()) {
+            return resource.getFluid() == lockedFluid.getFluid();
+        }
+        return super.acceptsLockedFluid(resource);
     }
 
     @Override
@@ -119,6 +182,9 @@ public class FluidWarehouseBlockEntity extends BaseFarmBlockEntity implements IF
         int total = getTotalFluidAmount();
         int space = getEffectiveFluidCapacity() - total;
         if (space <= 0) {
+            return 0;
+        }
+        if (locked && !acceptsLockedFluid(resource)) {
             return 0;
         }
 
@@ -291,6 +357,25 @@ public class FluidWarehouseBlockEntity extends BaseFarmBlockEntity implements IF
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!lockedFluid.isEmpty()) {
+            tag.put("lockedFluid", lockedFluid.save(registries, new CompoundTag()));
+        } else {
+            tag.remove("lockedFluid");
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        lockedFluid = FluidStack.EMPTY;
+        if (tag.contains("lockedFluid")) {
+            lockedFluid = FluidStack.parseOptional(registries, tag.getCompound("lockedFluid"));
         }
     }
 }

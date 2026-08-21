@@ -2,6 +2,7 @@
   "id": "farm_floor",
   "era": "era_i",
   "name": "Farm Floor",
+  "description": "A floor block that lets the manager scan more farms.",
   "icon": "infinity_nexus_farm:farm_floor",
   "repurchaseAble": 50000,
   "unlockCost": [

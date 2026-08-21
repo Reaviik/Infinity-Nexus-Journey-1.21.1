@@ -1,17 +1,29 @@
 package com.Infinity.Nexus.Farm.block.common;
 
+import com.Infinity.Nexus.Farm.api.FarmDefinitionReloadListener;
+import com.Infinity.Nexus.Farm.api.FarmType;
+import com.Infinity.Nexus.Farm.api.FarmTypeRegistry;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.EnergyGeneratorBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.FarmManagerBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.TurretBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.WarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.client.PlayerFarmData;
+import com.Infinity.Nexus.Farm.config.ManagerConfig;
+import com.Infinity.Nexus.Farm.raid.RaidManager;
+import com.Infinity.Nexus.Farm.raid.turret.TurretDefinition;
+import com.Infinity.Nexus.Farm.raid.turret.TurretRegistry;
 import com.Infinity.Nexus.Farm.screen.warehouse.WarehouseMenu;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -22,6 +34,7 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -31,8 +44,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -44,10 +62,22 @@ public abstract class FarmBase extends BaseEntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
+    /** Farm/manager destruído por raid: desativa a máquina sem remover o bloco. */
+    public static final BooleanProperty DESTROYED = BooleanProperty.create("destroyed");
+
     protected FarmBase(Properties properties) {
         super(properties);
 
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, net.minecraft.core.Direction.NORTH)
+                .setValue(DESTROYED, false));
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
+        VoxelShape shape = Shapes.empty();
+        shape = Shapes.join(shape, Shapes.box(0, 0, 0, 1, 1.1, 1), BooleanOp.OR);
+        return shape;
     }
 
     @Override
@@ -71,7 +101,95 @@ public abstract class FarmBase extends BaseEntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(FACING);
+        builder.add(FACING, DESTROYED);
+    }
+
+    public static boolean isDestroyed(BlockState state) {
+        return state.hasProperty(DESTROYED) && state.getValue(DESTROYED);
+    }
+
+    /**
+     * Custo de reparo de um bloco destruído: vem do datapack {@code farm_type/<id>.json}
+     * para farms ({@link FarmDefinitionReloadListener}), do {@code turret/<id>.json}
+     * para torres ({@link TurretDefinition#repairCost()}) ou da config SERVER
+     * ({@link ManagerConfig#getManagerRepairCost()}) para o Farm Manager.
+     */
+    private ItemStack getRepairCost(Level level, BlockPos pos, BlockState state) {
+        BlockEntity entity = level.getBlockEntity(pos);
+        if (entity instanceof BaseFarmBlockEntity) {
+            FarmType farmTypeInfo = FarmTypeRegistry.getByBlock(state.getBlock());
+            if (farmTypeInfo != null) {
+                return FarmDefinitionReloadListener.getOrDefault(farmTypeInfo.id(), farmTypeInfo.definition()).repairCost();
+            }
+        } else if (entity instanceof TurretBlockEntity turret) {
+            TurretDefinition definition = TurretRegistry.getById(turret.getTurretId());
+            return definition != null ? definition.repairCost() : ItemStack.EMPTY;
+        } else if (entity instanceof FarmManagerBlockEntity) {
+            return ManagerConfig.getManagerRepairCost();
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Tenta reparar um bloco destruído: o jogador paga o custo ({@code item x count})
+     * e o estado {@code destroyed} é limpo. Sem custo definido, repara de graça.
+     */
+    protected final ItemInteractionResult repairDestroyed(Level level, BlockPos pos, BlockState state, Player player, ItemStack cost) {
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        ServerPlayer serverPlayer = (ServerPlayer) player;
+        // Durante uma raid ativa NÃO é permitido reparar: o mob quebraria a
+        // fazenda e o jogador a consertaria na frente dele.
+        if (level instanceof ServerLevel serverLevel && RaidManager.hasActiveRaid(serverLevel)) {
+            serverPlayer.sendSystemMessage(Component.translatable("message.farm.repair_raid_ongoing"));
+            return ItemInteractionResult.SUCCESS;
+        }
+        if (cost == null || cost.isEmpty()) {
+            clearDestroyed(level, pos, state);
+            serverPlayer.sendSystemMessage(Component.translatable("message.farm.repaired"));
+            return ItemInteractionResult.SUCCESS;
+        }
+        int missing = cost.getCount() - countItem(serverPlayer, cost);
+        if (missing > 0) {
+            serverPlayer.sendSystemMessage(Component.translatable("message.farm.repair_missing", cost.getHoverName(), missing));
+            return ItemInteractionResult.SUCCESS;
+        }
+        consumeItem(serverPlayer, cost);
+        clearDestroyed(level, pos, state);
+        serverPlayer.sendSystemMessage(Component.translatable("message.farm.repaired", cost.getHoverName()));
+        level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
+        return ItemInteractionResult.SUCCESS;
+    }
+
+    private void clearDestroyed(Level level, BlockPos pos, BlockState state) {
+        level.setBlock(pos, state.setValue(DESTROYED, false), 3);
+    }
+
+    private static int countItem(Player player, ItemStack cost) {
+        int count = 0;
+        for (ItemStack slot : player.getInventory().items) {
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, cost)) {
+                count += slot.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static void consumeItem(Player player, ItemStack cost) {
+        int remaining = cost.getCount();
+        for (ItemStack slot : player.getInventory().items) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, cost)) {
+                int taken = Math.min(remaining, slot.getCount());
+                slot.shrink(taken);
+                remaining -= taken;
+            }
+        }
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
     }
 
     @Override
@@ -81,6 +199,22 @@ public abstract class FarmBase extends BaseEntityBlock {
         if (hand != InteractionHand.MAIN_HAND) {
             return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
+
+        // Durante uma raid ativa que cobre esta máquina, NENHUMA interação é
+        // permitida (coletar, abrir menu, reparar, balde...) — o jogador não pode
+        // interferir no combate. Torres de defesa continuam utilizáveis.
+        if (!(this instanceof TurretBase) && RaidManager.isUnderRaidProtection(level, pos)) {
+            if (!level.isClientSide) {
+                player.sendSystemMessage(Component.translatable("message.farm.raid_blocks_interaction"));
+            }
+            return ItemInteractionResult.SUCCESS;
+        }
+
+        // Bloco destruído por raid: a única interação é reparar pagando o custo.
+        if (isDestroyed(state)) {
+            return repairDestroyed(level, pos, state, player, getRepairCost(level, pos, state));
+        }
+
         BlockEntity entity = level.getBlockEntity(pos);
         if (entity instanceof BaseFarmBlockEntity farm) {
             if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
@@ -124,13 +258,18 @@ public abstract class FarmBase extends BaseEntityBlock {
                 }
 
                 // Warehouse: abre o popup de gerenciamento (limpar/coletar/armazenar).
-                if (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity) {
+                if (farm instanceof WarehouseBlockEntity
+                        || farm instanceof FluidWarehouseBlockEntity
+                        || farm instanceof EnergyWarehouseBlockEntity) {
                     openWarehouseMenu(serverPlayer, farm);
                     return ItemInteractionResult.SUCCESS;
                 }
             }
 
-            if (level.isClientSide && (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity)) {
+            if (level.isClientSide
+                    && (farm instanceof WarehouseBlockEntity
+                    || farm instanceof FluidWarehouseBlockEntity
+                    || farm instanceof EnergyWarehouseBlockEntity)) {
                 // Consome o clique também no cliente para não disparar duplo processamento.
                 return ItemInteractionResult.SUCCESS;
             }
@@ -206,7 +345,7 @@ public abstract class FarmBase extends BaseEntityBlock {
         } else {
             for (ItemStack item : items) {
                 String itemName = item.getDisplayName().getString().replace("[", "").replace("]", "");
-                message.append(Component.translatable("message.farm.copper_golem_press_item_line", itemName, item.getCount()));
+                message.append(Component.translatable("message.farm.item_line", itemName, item.getCount()));
             }
             for (FluidStack fluid : fluids) {
                 if (fluid.isEmpty()) {

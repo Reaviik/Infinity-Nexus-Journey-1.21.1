@@ -121,6 +121,22 @@ public class ModRecipes {
     public static final Supplier<RecipeType<MelterRecipe>> MELTER_RECIPE_TYPE =
             RECIPE_TYPES.register("melter", () -> new RecipeType<MelterRecipe>() {});
 
+    // ---- Fletcher (munição das defesas) ----
+
+    public static final Supplier<RecipeSerializer<FletcherRecipe>> FLETCHER_RECIPE_SERIALIZER =
+            RECIPE_SERIALIZERS.register("fletcher", FletcherRecipe.Serializer::new);
+
+    public static final Supplier<RecipeType<FletcherRecipe>> FLETCHER_RECIPE_TYPE =
+            RECIPE_TYPES.register("fletcher", () -> new RecipeType<FletcherRecipe>() {});
+
+    // ---- Tumbler (munição das defesas) ----
+
+    public static final Supplier<RecipeSerializer<TumblerRecipe>> TUMBLER_RECIPE_SERIALIZER =
+            RECIPE_SERIALIZERS.register("tumbler", TumblerRecipe.Serializer::new);
+
+    public static final Supplier<RecipeType<TumblerRecipe>> TUMBLER_RECIPE_TYPE =
+            RECIPE_TYPES.register("tumbler", () -> new RecipeType<TumblerRecipe>() {});
+
     public static void register(IEventBus eventBus) {
         RECIPE_SERIALIZERS.register(eventBus);
         RECIPE_TYPES.register(eventBus);

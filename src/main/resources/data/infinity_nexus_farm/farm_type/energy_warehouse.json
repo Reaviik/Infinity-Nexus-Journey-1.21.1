@@ -4,6 +4,7 @@
   "energyCapacity": 100000,
   "maxStorageTypes": 1,
   "tierThresholds": [100, 1000, 25000, 300000, 1000000],
+  "repairCost": { "item": "minecraft:copper_ingot", "count": 24 },
   "render": {
     "enabled": true,
     "scale": 0.5,

@@ -41,6 +41,7 @@ public class PlayerFarmData {
     private static final String KEY_AMOUNT = "amount";
     private static final String KEY_UNLOCKED = "unlockedTechs";
     private static final String KEY_BOUGHT = "boughtTechs";
+    private static final String KEY_BOUGHT_COUNTS = "boughtTechCounts";
     private static final String KEY_UNLOCKED_RECIPES = "unlockedRecipes";
     private static final String KEY_FARM_DATA = "farmData";
     private static final String KEY_ERA = "eraIndex";
@@ -78,6 +79,7 @@ public class PlayerFarmData {
     private static final List<ItemEntry> cachedItems = new ArrayList<>();
     private static final Set<String> cachedUnlockedTechs = new HashSet<>();
     private static final Set<String> cachedBoughtTechs = new HashSet<>();
+    private static final Map<String, Integer> cachedBoughtCounts = new HashMap<>();
     private static final Set<String> cachedUnlockedRecipes = new HashSet<>();
     private static final Map<String, ResourceDelta> cachedDeltas = new HashMap<>();
     private static boolean cachedDeltasInitialized = false;
@@ -151,6 +153,27 @@ public class PlayerFarmData {
         }
     }
 
+    public static void setClientBoughtCounts(Map<String, Integer> counts) {
+        cachedBoughtCounts.clear();
+        if (counts != null) {
+            cachedBoughtCounts.putAll(counts);
+        }
+    }
+
+    public static int getClientTechPurchaseCount(String techId) {
+        if (techId == null)
+            return 0;
+        Integer count = cachedBoughtCounts.get(techId);
+        if (count != null)
+            return Math.max(0, count);
+        // Retrocompatibilidade: comprada antes do contador existir conta como 1.
+        return cachedBoughtTechs.contains(techId) ? 1 : 0;
+    }
+
+    public static Map<String, Integer> getClientBoughtCounts() {
+        return new HashMap<>(cachedBoughtCounts);
+    }
+
     public static Set<String> getClientUnlockedTechs() {
         return new HashSet<>(cachedUnlockedTechs);
     }
@@ -219,8 +242,59 @@ public class PlayerFarmData {
     public static void saveItems(Player player, List<ItemEntry> items) {
         if (player == null)
             return;
-        CompoundTag tag = getTag(player);
+        writeItemsPersisted(player.getPersistentData(), items);
+    }
 
+    public static List<ItemEntry> getItems(Player player) {
+        if (player == null)
+            return new ArrayList<>();
+        return getItemsPersisted(player.getPersistentData());
+    }
+
+    /** Lê a lista de itens da data persistida (aceita a tag {@code PlayerPersisted} de um player offline). */
+    public static List<ItemEntry> getItemsPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return new ArrayList<>();
+        CompoundTag data = getDataTag(persisted);
+        migrateLegacyItems(persisted, data);
+        return readItemList(data, KEY_ITEMS);
+    }
+
+    /** Converte o formato antigo (itemId/amount soltos) para a lista atual. */
+    private static void migrateLegacyItems(CompoundTag persisted, CompoundTag data) {
+        if (data.contains(KEY_ITEMS, Tag.TAG_LIST) || !data.contains(KEY_ITEM_ID, Tag.TAG_STRING))
+            return;
+        String oldId = data.getString(KEY_ITEM_ID);
+        int oldAmount = data.getInt(KEY_AMOUNT);
+        data.remove(KEY_ITEM_ID);
+        data.remove(KEY_AMOUNT);
+        ListTag oldList = new ListTag();
+        if (!oldId.isEmpty() && oldAmount > 0) {
+            CompoundTag itemTag = new CompoundTag();
+            itemTag.putString(KEY_ITEM_ID, oldId);
+            itemTag.putInt(KEY_AMOUNT, oldAmount);
+            oldList.add(itemTag);
+        }
+        data.put(KEY_ITEMS, oldList);
+        putDataTag(persisted, data);
+    }
+
+    private static List<ItemEntry> readItemList(CompoundTag data, String key) {
+        List<ItemEntry> result = new ArrayList<>();
+        if (data == null)
+            return result;
+        ListTag list = data.getList(key, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag itemTag = list.getCompound(i);
+            String itemId = itemTag.getString(KEY_ITEM_ID);
+            int amount = itemTag.getInt(KEY_AMOUNT);
+            if (!itemId.isEmpty() && amount > 0)
+                result.add(new ItemEntry(itemId, amount));
+        }
+        return result;
+    }
+
+    private static void writeItemList(CompoundTag data, String key, List<ItemEntry> items) {
         ListTag list = new ListTag();
         if (items != null) {
             for (ItemEntry entry : items) {
@@ -232,46 +306,83 @@ public class PlayerFarmData {
                 list.add(itemTag);
             }
         }
-        tag.put(KEY_ITEMS, list);
-        saveTag(player, tag);
+        data.put(key, list);
     }
 
-    public static List<ItemEntry> getItems(Player player) {
-        List<ItemEntry> result = new ArrayList<>();
-        if (player == null)
-            return result;
+    public static void writeItemsPersisted(CompoundTag persisted, List<ItemEntry> items) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        writeItemList(data, KEY_ITEMS, items);
+        putDataTag(persisted, data);
+    }
 
-        CompoundTag root = player.getPersistentData();
-        if (!root.contains(DATA_TAG, Tag.TAG_COMPOUND))
-            return result;
-        CompoundTag tag = root.getCompound(DATA_TAG);
-
-        // Migração do formato antigo (um único item: itemId + amount)
-        if (!tag.contains(KEY_ITEMS, Tag.TAG_LIST) && tag.contains(KEY_ITEM_ID, Tag.TAG_STRING)) {
-            String oldId = tag.getString(KEY_ITEM_ID);
-            int oldAmount = tag.getInt(KEY_AMOUNT);
-            tag.remove(KEY_ITEM_ID);
-            tag.remove(KEY_AMOUNT);
-            ListTag oldList = new ListTag();
-            if (!oldId.isEmpty() && oldAmount > 0) {
-                CompoundTag itemTag = new CompoundTag();
-                itemTag.putString(KEY_ITEM_ID, oldId);
-                itemTag.putInt(KEY_AMOUNT, oldAmount);
-                oldList.add(itemTag);
+    /** Soma {@code amount} ao item salvo (admin/offline). Retorna o novo total desse item. */
+    public static int addItemPersisted(CompoundTag persisted, String itemId, int amount) {
+        if (persisted == null || itemId == null || itemId.isEmpty() || amount <= 0)
+            return 0;
+        CompoundTag data = getDataTag(persisted);
+        List<ItemEntry> items = readItemList(data, KEY_ITEMS);
+        boolean found = false;
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).itemId().equals(itemId)) {
+                items.set(i, new ItemEntry(itemId, saturate(items.get(i).amount() + amount)));
+                found = true;
+                break;
             }
-            tag.put(KEY_ITEMS, oldList);
-            root.put(DATA_TAG, tag);
         }
+        if (!found)
+            items.add(new ItemEntry(itemId, saturate(amount)));
+        writeItemList(data, KEY_ITEMS, items);
+        putDataTag(persisted, data);
+        return getItemAmountFromList(items, itemId);
+    }
 
-        ListTag list = tag.getList(KEY_ITEMS, Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag itemTag = list.getCompound(i);
-            String itemId = itemTag.getString(KEY_ITEM_ID);
-            int amount = itemTag.getInt(KEY_AMOUNT);
-            if (!itemId.isEmpty() && amount > 0)
-                result.add(new ItemEntry(itemId, amount));
+    /** Remove até {@code amount} de um item salvo (admin/offline). Retorna a quantidade removida. */
+    public static int removeItemPersisted(CompoundTag persisted, String itemId, int amount) {
+        if (persisted == null || itemId == null || itemId.isEmpty() || amount <= 0)
+            return 0;
+        CompoundTag data = getDataTag(persisted);
+        List<ItemEntry> items = readItemList(data, KEY_ITEMS);
+        int remaining = amount;
+        for (int i = 0; i < items.size() && remaining > 0; i++) {
+            ItemEntry entry = items.get(i);
+            if (!entry.itemId().equals(itemId))
+                continue;
+            int toRemove = Math.min(remaining, entry.amount());
+            int left = entry.amount() - toRemove;
+            if (left <= 0) {
+                items.remove(i);
+                i--;
+            } else {
+                items.set(i, new ItemEntry(itemId, left));
+            }
+            remaining -= toRemove;
         }
-        return result;
+        int removed = amount - remaining;
+        if (removed > 0) {
+            writeItemList(data, KEY_ITEMS, items);
+            putDataTag(persisted, data);
+        }
+        return removed;
+    }
+
+    /** Zera todo o estoque de recursos salvo (admin/offline). */
+    public static void clearItemsPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_ITEMS);
+        putDataTag(persisted, data);
+    }
+
+    public static int getItemAmountFromList(List<ItemEntry> items, String itemId) {
+        int total = 0;
+        for (ItemEntry entry : items) {
+            if (entry.itemId().equals(itemId))
+                total = saturate(total + entry.amount());
+        }
+        return total;
     }
 
     public static int getTotalAmount(Player player) {
@@ -347,27 +458,10 @@ public class PlayerFarmData {
      * @return quantidade efetivamente consumida
      */
     public static int consumeItems(Player player, String itemId, int amount) {
-        if (player == null || itemId == null || itemId.isEmpty() || amount <= 0)
+        if (player == null)
             return 0;
-        List<ItemEntry> items = getItems(player);
-        int remaining = amount;
-        for (int i = 0; i < items.size() && remaining > 0; i++) {
-            ItemEntry entry = items.get(i);
-            if (!entry.itemId().equals(itemId))
-                continue;
-            int toRemove = Math.min(remaining, entry.amount());
-            int left = entry.amount() - toRemove;
-            if (left <= 0) {
-                items.remove(i);
-                i--;
-            } else {
-                items.set(i, new ItemEntry(itemId, left));
-            }
-            remaining -= toRemove;
-        }
-        int consumed = amount - remaining;
+        int consumed = removeItemPersisted(player.getPersistentData(), itemId, amount);
         if (consumed > 0) {
-            saveItems(player, items);
             sendSync(player);
         }
         return consumed;
@@ -376,29 +470,15 @@ public class PlayerFarmData {
     // ---- Tecnologias (liberadas / compradas) ----
 
     public static Set<String> getUnlockedTechs(Player player) {
-        Set<String> result = new HashSet<>();
         if (player == null)
-            return result;
-        ListTag list = getTag(player).getList(KEY_UNLOCKED, Tag.TAG_STRING);
-        for (int i = 0; i < list.size(); i++) {
-            String id = list.getString(i);
-            if (!id.isEmpty())
-                result.add(id);
-        }
-        return result;
+            return new HashSet<>();
+        return getUnlockedTechsPersisted(player.getPersistentData());
     }
 
     public static Set<String> getBoughtTechs(Player player) {
-        Set<String> result = new HashSet<>();
         if (player == null)
-            return result;
-        ListTag list = getTag(player).getList(KEY_BOUGHT, Tag.TAG_STRING);
-        for (int i = 0; i < list.size(); i++) {
-            String id = list.getString(i);
-            if (!id.isEmpty())
-                result.add(id);
-        }
-        return result;
+            return new HashSet<>();
+        return getBoughtTechsPersisted(player.getPersistentData());
     }
 
     public static boolean isTechUnlocked(Player player, String techId) {
@@ -409,21 +489,30 @@ public class PlayerFarmData {
         return getBoughtTechs(player).contains(techId);
     }
 
+    /**
+     * Quantidade de vezes que o player comprou uma tecnologia. Sem entrada no
+     * contador, usa o set de compradas como fallback (compra antiga = 1).
+     */
+    public static int getTechPurchaseCount(Player player, String techId) {
+        if (player == null || techId == null || techId.isEmpty())
+            return 0;
+        int count = getDataTag(player.getPersistentData()).getCompound(KEY_BOUGHT_COUNTS).getInt(techId);
+        if (count > 0)
+            return count;
+        return isTechBought(player, techId) ? 1 : 0;
+    }
+
     public static void unlockTech(Player player, String techId) {
         if (player == null || techId == null || techId.isEmpty())
             return;
-        Set<String> set = getUnlockedTechs(player);
-        set.add(techId);
-        saveStringSet(player, KEY_UNLOCKED, set);
+        unlockTechPersisted(player.getPersistentData(), techId);
         sendSync(player);
     }
 
     public static void buyTech(Player player, String techId) {
         if (player == null || techId == null || techId.isEmpty())
             return;
-        Set<String> set = getBoughtTechs(player);
-        set.add(techId);
-        saveStringSet(player, KEY_BOUGHT, set);
+        buyTechPersisted(player.getPersistentData(), techId);
         sendSync(player);
     }
 
@@ -433,28 +522,16 @@ public class PlayerFarmData {
     public static void lockTech(Player player, String techId) {
         if (player == null || techId == null || techId.isEmpty())
             return;
-        Set<String> unlocked = getUnlockedTechs(player);
-        unlocked.remove(techId);
-        saveStringSet(player, KEY_UNLOCKED, unlocked);
-        Set<String> bought = getBoughtTechs(player);
-        bought.remove(techId);
-        saveStringSet(player, KEY_BOUGHT, bought);
+        lockTechPersisted(player.getPersistentData(), techId);
         sendSync(player);
     }
 
     // ---- Receitas desbloqueadas ----
 
     public static Set<String> getUnlockedRecipes(Player player) {
-        Set<String> result = new HashSet<>();
         if (player == null)
-            return result;
-        ListTag list = getTag(player).getList(KEY_UNLOCKED_RECIPES, Tag.TAG_STRING);
-        for (int i = 0; i < list.size(); i++) {
-            String id = list.getString(i);
-            if (!id.isEmpty())
-                result.add(id);
-        }
-        return result;
+            return new HashSet<>();
+        return getUnlockedRecipesPersisted(player.getPersistentData());
     }
 
     public static boolean isRecipeUnlocked(Player player, String recipeId) {
@@ -464,9 +541,7 @@ public class PlayerFarmData {
     public static void unlockRecipe(Player player, String recipeId) {
         if (player == null || recipeId == null || recipeId.isEmpty())
             return;
-        Set<String> set = getUnlockedRecipes(player);
-        set.add(recipeId);
-        saveStringSet(player, KEY_UNLOCKED_RECIPES, set);
+        unlockRecipePersisted(player.getPersistentData(), recipeId);
         sendSync(player);
     }
 
@@ -476,9 +551,7 @@ public class PlayerFarmData {
     public static void lockRecipe(Player player, String recipeId) {
         if (player == null || recipeId == null || recipeId.isEmpty())
             return;
-        Set<String> set = getUnlockedRecipes(player);
-        set.remove(recipeId);
-        saveStringSet(player, KEY_UNLOCKED_RECIPES, set);
+        lockRecipePersisted(player.getPersistentData(), recipeId);
         sendSync(player);
     }
 
@@ -491,8 +564,7 @@ public class PlayerFarmData {
     public static int getEraIndex(Player player) {
         if (player == null)
             return 0;
-        int index = getTag(player).getInt(KEY_ERA);
-        return Math.max(0, index);
+        return getEraIndexPersisted(player.getPersistentData());
     }
 
     /**
@@ -502,10 +574,7 @@ public class PlayerFarmData {
     public static void setEraIndex(Player player, int index) {
         if (player == null)
             return;
-        int clamped = Math.max(0, Math.min(EraRegistry.getEraCount() - 1, index));
-        CompoundTag tag = getTag(player);
-        tag.putInt(KEY_ERA, clamped);
-        saveTag(player, tag);
+        setEraIndexPersisted(player.getPersistentData(), index);
         sendSync(player);
     }
 
@@ -526,18 +595,9 @@ public class PlayerFarmData {
      * da era (ex.: era I exige 64 copper_coin acumuladas).
      */
     public static List<ItemEntry> getEraResources(Player player) {
-        List<ItemEntry> result = new ArrayList<>();
         if (player == null)
-            return result;
-        ListTag list = getTag(player).getList(KEY_ERA_RESOURCES, Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
-            String itemId = tag.getString(KEY_ITEM_ID);
-            int amount = tag.getInt(KEY_AMOUNT);
-            if (!itemId.isEmpty() && amount > 0)
-                result.add(new ItemEntry(itemId, amount));
-        }
-        return result;
+            return new ArrayList<>();
+        return getEraResourcesPersisted(player.getPersistentData());
     }
 
     /**
@@ -547,31 +607,7 @@ public class PlayerFarmData {
     public static void addEraResources(Player player, ItemStack stack) {
         if (player == null || stack == null || stack.isEmpty())
             return;
-        List<ItemEntry> resources = getEraResources(player);
-        String itemId = stack.getItemHolder().getRegisteredName();
-        boolean found = false;
-        for (int i = 0; i < resources.size(); i++) {
-            if (resources.get(i).itemId().equals(itemId)) {
-                resources.set(i, new ItemEntry(itemId, saturate(resources.get(i).amount() + stack.getCount())));
-                found = true;
-                break;
-            }
-        }
-        if (!found)
-            resources.add(new ItemEntry(itemId, saturate(stack.getCount())));
-
-        ListTag list = new ListTag();
-        for (ItemEntry entry : resources) {
-            if (entry == null || entry.itemId() == null || entry.itemId().isEmpty() || entry.amount() <= 0)
-                continue;
-            CompoundTag itemTag = new CompoundTag();
-            itemTag.putString(KEY_ITEM_ID, entry.itemId());
-            itemTag.putInt(KEY_AMOUNT, entry.amount());
-            list.add(itemTag);
-        }
-        CompoundTag tag = getTag(player);
-        tag.put(KEY_ERA_RESOURCES, list);
-        saveTag(player, tag);
+        addEraResourcePersisted(player.getPersistentData(), stack.getItemHolder().getRegisteredName(), stack.getCount());
     }
 
     public static int getEraResourceAmount(Player player, String itemId) {
@@ -769,7 +805,7 @@ public class PlayerFarmData {
     public static void clearResources(Player player) {
         if (player == null)
             return;
-        saveItems(player, new ArrayList<>());
+        clearItemsPersisted(player.getPersistentData());
         sendSync(player);
     }
 
@@ -780,14 +816,290 @@ public class PlayerFarmData {
     public static void resetProgression(Player player) {
         if (player == null)
             return;
-        CompoundTag tag = getTag(player);
-        tag.put(KEY_UNLOCKED, new ListTag());
-        tag.put(KEY_BOUGHT, new ListTag());
-        tag.put(KEY_UNLOCKED_RECIPES, new ListTag());
-        tag.putInt(KEY_ERA, 0);
-        tag.put(KEY_ERA_RESOURCES, new ListTag());
-        saveTag(player, tag);
+        resetProgressionPersisted(player.getPersistentData());
         sendSync(player);
+    }
+
+    // ---- Acesso por tag persistida (admin/offline) ----
+    //
+    // Métodos que operam sobre a tag persistida do player (o que
+    // `player.getPersistentData()` devolve; em jogadores offline, o compound
+    // "PlayerPersisted" dentro do <uuid>.dat). Permitem administrar a data de
+    // jogadores que não estão online. Os métodos Player* delegam para cá.
+
+    /** Devolve o compound {@code infinity_nexus_farm} da tag persistida (cria vazio se ausente). */
+    public static CompoundTag getDataTag(CompoundTag persisted) {
+        if (persisted == null || !persisted.contains(DATA_TAG, Tag.TAG_COMPOUND))
+            return new CompoundTag();
+        return persisted.getCompound(DATA_TAG);
+    }
+
+    /** Grava o compound {@code infinity_nexus_farm} na tag persistida. */
+    public static void putDataTag(CompoundTag persisted, CompoundTag data) {
+        if (persisted == null)
+            return;
+        if (data == null || data.isEmpty()) {
+            persisted.remove(DATA_TAG);
+        } else {
+            persisted.put(DATA_TAG, data);
+        }
+    }
+
+    // ---- Itens ----
+
+    public static Set<String> getUnlockedTechsPersisted(CompoundTag persisted) {
+        return readStringSet(getDataTag(persisted), KEY_UNLOCKED);
+    }
+
+    public static Set<String> getBoughtTechsPersisted(CompoundTag persisted) {
+        return readStringSet(getDataTag(persisted), KEY_BOUGHT);
+    }
+
+    public static Map<String, Integer> getTechPurchaseCountsPersisted(CompoundTag persisted) {
+        Map<String, Integer> result = new HashMap<>();
+        CompoundTag counts = getDataTag(persisted).getCompound(KEY_BOUGHT_COUNTS);
+        for (String key : counts.getAllKeys()) {
+            int value = counts.getInt(key);
+            if (value > 0)
+                result.put(key, value);
+        }
+        return result;
+    }
+
+    public static void unlockTechPersisted(CompoundTag persisted, String techId) {
+        if (persisted == null || techId == null || techId.isEmpty())
+            return;
+        CompoundTag data = getDataTag(persisted);
+        Set<String> set = readStringSet(data, KEY_UNLOCKED);
+        set.add(techId);
+        writeStringSet(data, KEY_UNLOCKED, set);
+        putDataTag(persisted, data);
+    }
+
+    public static void buyTechPersisted(CompoundTag persisted, String techId) {
+        if (persisted == null || techId == null || techId.isEmpty())
+            return;
+        CompoundTag data = getDataTag(persisted);
+        Set<String> set = readStringSet(data, KEY_BOUGHT);
+        set.add(techId);
+        writeStringSet(data, KEY_BOUGHT, set);
+        CompoundTag counts = data.getCompound(KEY_BOUGHT_COUNTS);
+        counts.putInt(techId, Math.min(Integer.MAX_VALUE, counts.getInt(techId) + 1));
+        data.put(KEY_BOUGHT_COUNTS, counts);
+        putDataTag(persisted, data);
+    }
+
+    public static void lockTechPersisted(CompoundTag persisted, String techId) {
+        if (persisted == null || techId == null || techId.isEmpty())
+            return;
+        CompoundTag data = getDataTag(persisted);
+        Set<String> unlocked = readStringSet(data, KEY_UNLOCKED);
+        unlocked.remove(techId);
+        writeStringSet(data, KEY_UNLOCKED, unlocked);
+        Set<String> bought = readStringSet(data, KEY_BOUGHT);
+        bought.remove(techId);
+        writeStringSet(data, KEY_BOUGHT, bought);
+        CompoundTag counts = data.getCompound(KEY_BOUGHT_COUNTS);
+        counts.remove(techId);
+        data.put(KEY_BOUGHT_COUNTS, counts);
+        putDataTag(persisted, data);
+    }
+
+    public static void clearTechsPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_UNLOCKED);
+        data.remove(KEY_BOUGHT);
+        data.remove(KEY_BOUGHT_COUNTS);
+        putDataTag(persisted, data);
+    }
+
+    // ---- Receitas ----
+
+    public static Set<String> getUnlockedRecipesPersisted(CompoundTag persisted) {
+        return readStringSet(getDataTag(persisted), KEY_UNLOCKED_RECIPES);
+    }
+
+    public static void unlockRecipePersisted(CompoundTag persisted, String recipeId) {
+        if (persisted == null || recipeId == null || recipeId.isEmpty())
+            return;
+        CompoundTag data = getDataTag(persisted);
+        Set<String> set = readStringSet(data, KEY_UNLOCKED_RECIPES);
+        set.add(recipeId);
+        writeStringSet(data, KEY_UNLOCKED_RECIPES, set);
+        putDataTag(persisted, data);
+    }
+
+    public static void lockRecipePersisted(CompoundTag persisted, String recipeId) {
+        if (persisted == null || recipeId == null || recipeId.isEmpty())
+            return;
+        CompoundTag data = getDataTag(persisted);
+        Set<String> set = readStringSet(data, KEY_UNLOCKED_RECIPES);
+        set.remove(recipeId);
+        writeStringSet(data, KEY_UNLOCKED_RECIPES, set);
+        putDataTag(persisted, data);
+    }
+
+    public static void clearRecipesPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_UNLOCKED_RECIPES);
+        putDataTag(persisted, data);
+    }
+
+    // ---- Era ----
+
+    public static int getEraIndexPersisted(CompoundTag persisted) {
+        return Math.max(0, getDataTag(persisted).getInt(KEY_ERA));
+    }
+
+    public static void setEraIndexPersisted(CompoundTag persisted, int index) {
+        if (persisted == null)
+            return;
+        int clamped = Math.max(0, Math.min(EraRegistry.getEraCount() - 1, index));
+        CompoundTag data = getDataTag(persisted);
+        data.putInt(KEY_ERA, clamped);
+        putDataTag(persisted, data);
+    }
+
+    public static List<ItemEntry> getEraResourcesPersisted(CompoundTag persisted) {
+        return readItemList(getDataTag(persisted), KEY_ERA_RESOURCES);
+    }
+
+    public static void addEraResourcePersisted(CompoundTag persisted, String itemId, int amount) {
+        if (persisted == null || itemId == null || itemId.isEmpty() || amount <= 0)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        List<ItemEntry> resources = readItemList(data, KEY_ERA_RESOURCES);
+        boolean found = false;
+        for (int i = 0; i < resources.size(); i++) {
+            if (resources.get(i).itemId().equals(itemId)) {
+                resources.set(i, new ItemEntry(itemId, saturate(resources.get(i).amount() + amount)));
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            resources.add(new ItemEntry(itemId, saturate(amount)));
+        writeItemList(data, KEY_ERA_RESOURCES, resources);
+        putDataTag(persisted, data);
+    }
+
+    public static void clearEraResourcesPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_ERA_RESOURCES);
+        putDataTag(persisted, data);
+    }
+
+    public static void clearEraPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_ERA);
+        data.remove(KEY_ERA_RESOURCES);
+        putDataTag(persisted, data);
+    }
+
+    // ---- Farms/manager quebrados ----
+
+    public static List<FarmData> getFarmDataPersisted(CompoundTag persisted) {
+        List<FarmData> result = new ArrayList<>();
+        ListTag list = getDataTag(persisted).getList(KEY_FARM_DATA, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag tag = list.getCompound(i);
+            result.add(new FarmData(
+                    tag.getString("farmType"),
+                    tag.getInt("tier"),
+                    tag.getInt("totalProcesses"),
+                    tag.contains("recipeId", Tag.TAG_STRING) ? tag.getString("recipeId") : null,
+                    tag.contains("position", Tag.TAG_STRING) ? tag.getString("position") : ""
+            ));
+        }
+        return result;
+    }
+
+    /** Remove farms quebradas registradas. {@code farmType} vazio/"all" limpa tudo. */
+    public static int clearFarmDataPersisted(CompoundTag persisted, String farmType) {
+        if (persisted == null)
+            return 0;
+        CompoundTag data = getDataTag(persisted);
+        List<FarmData> list = getFarmDataPersisted(persisted);
+        int before = list.size();
+        if (farmType == null || farmType.isEmpty() || farmType.equalsIgnoreCase("all")) {
+            list.clear();
+        } else {
+            list.removeIf(d -> d.farmType().equals(farmType));
+        }
+        int removed = before - list.size();
+        if (removed > 0) {
+            writeFarmDataList(data, list);
+            putDataTag(persisted, data);
+        }
+        return removed;
+    }
+
+    private static void writeFarmDataList(CompoundTag data, List<FarmData> farmData) {
+        ListTag list = new ListTag();
+        for (FarmData d : farmData) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("farmType", d.farmType());
+            tag.putInt("tier", d.tier());
+            tag.putInt("totalProcesses", d.totalProcesses());
+            if (d.recipeId() != null && !d.recipeId().isEmpty()) {
+                tag.putString("recipeId", d.recipeId());
+            }
+            if (d.position() != null && !d.position().isEmpty()) {
+                tag.putString("position", d.position());
+            }
+            list.add(tag);
+        }
+        data.put(KEY_FARM_DATA, list);
+    }
+
+    // ---- Reset (offline/por tag) ----
+
+    /** Reseta techs (liberadas, compradas e contador), receitas e era (incl. recursos de era). */
+    public static void resetProgressionPersisted(CompoundTag persisted) {
+        if (persisted == null)
+            return;
+        CompoundTag data = getDataTag(persisted);
+        data.remove(KEY_UNLOCKED);
+        data.remove(KEY_BOUGHT);
+        data.remove(KEY_BOUGHT_COUNTS);
+        data.remove(KEY_UNLOCKED_RECIPES);
+        data.remove(KEY_ERA);
+        data.remove(KEY_ERA_RESOURCES);
+        putDataTag(persisted, data);
+    }
+
+    // ---- Helpers de tag ----
+
+    private static Set<String> readStringSet(CompoundTag data, String key) {
+        Set<String> result = new HashSet<>();
+        if (data == null)
+            return result;
+        ListTag list = data.getList(key, Tag.TAG_STRING);
+        for (int i = 0; i < list.size(); i++) {
+            String id = list.getString(i);
+            if (!id.isEmpty())
+                result.add(id);
+        }
+        return result;
+    }
+
+    private static void writeStringSet(CompoundTag data, String key, Set<String> set) {
+        ListTag list = new ListTag();
+        if (set != null) {
+            for (String id : set) {
+                if (id != null && !id.isEmpty())
+                    list.add(net.minecraft.nbt.StringTag.valueOf(id));
+            }
+        }
+        data.put(key, list);
     }
 
     // ---- Helpers ----
@@ -800,6 +1112,7 @@ public class PlayerFarmData {
         cachedItems.clear();
         cachedUnlockedTechs.clear();
         cachedBoughtTechs.clear();
+        cachedBoughtCounts.clear();
         cachedUnlockedRecipes.clear();
         cachedDeltas.clear();
         cachedDeltasInitialized = false;
@@ -809,17 +1122,6 @@ public class PlayerFarmData {
 
     private static int saturate(int value) {
         return Math.max(0, Math.min(Integer.MAX_VALUE, value));
-    }
-
-    private static void saveStringSet(Player player, String key, Set<String> set) {
-        ListTag list = new ListTag();
-        for (String id : set) {
-            if (id != null && !id.isEmpty())
-                list.add(net.minecraft.nbt.StringTag.valueOf(id));
-        }
-        CompoundTag root = getTag(player);
-        root.put(key, list);
-        saveTag(player, root);
     }
 
     private static CompoundTag getTag(Player player) {
@@ -852,15 +1154,26 @@ public class PlayerFarmData {
         setClientItems(getItems(player));
         setClientUnlockedTechs(getUnlockedTechs(player));
         setClientBoughtTechs(getBoughtTechs(player));
+        setClientBoughtCounts(getTechPurchaseCounts(player));
         setClientUnlockedRecipes(getUnlockedRecipes(player));
         setClientEraIndex(getEraIndex(player));
         setClientEraResources(getEraResources(player));
     }
 
+    /**
+     * Mapa techId -> quantidade de compras (somente IDs com contador > 0).
+     */
+    private static Map<String, Integer> getTechPurchaseCounts(Player player) {
+        if (player == null)
+            return new HashMap<>();
+        return getTechPurchaseCountsPersisted(player.getPersistentData());
+    }
+
     public static void sendSync(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
             PacketDistributor.sendToPlayer(serverPlayer,
-                    new FarmHudSyncPacket(getItems(player), getUnlockedTechs(player), getBoughtTechs(player), getUnlockedRecipes(player),
+                    new FarmHudSyncPacket(getItems(player), getUnlockedTechs(player), getBoughtTechs(player),
+                            getTechPurchaseCounts(player), getUnlockedRecipes(player),
                             getEraIndex(player), getEraResources(player)));
         }
     }

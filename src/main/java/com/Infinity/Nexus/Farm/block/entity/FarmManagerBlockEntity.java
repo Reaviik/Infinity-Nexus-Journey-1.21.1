@@ -2,14 +2,24 @@ package com.Infinity.Nexus.Farm.block.entity;
 
 import com.Infinity.Nexus.Core.itemStackHandler.RestrictedItemStackHandler;
 import com.Infinity.Nexus.Core.utils.ModEnergyStorage;
+import com.Infinity.Nexus.Farm.api.FarmDefinition;
+import com.Infinity.Nexus.Farm.api.FarmDefinitionReloadListener;
+import com.Infinity.Nexus.Farm.api.FarmType;
+import com.Infinity.Nexus.Farm.api.FarmTypeRegistry;
+import com.Infinity.Nexus.Farm.block.common.FarmBase;
 import com.Infinity.Nexus.Farm.client.LevelUpEffect;
 import com.Infinity.Nexus.Farm.client.PlayerFarmData;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
 import com.Infinity.Nexus.Farm.component.FarmResult;
+import com.Infinity.Nexus.Farm.component.TurretInfo;
 import com.Infinity.Nexus.Farm.config.Config;
 import com.Infinity.Nexus.Farm.config.ManagerConfig;
+import com.Infinity.Nexus.Farm.networking.packet.FarmItemTransferPacket;
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlock;
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlockRegistry;
+import com.Infinity.Nexus.Farm.raid.RaidManager;
+import com.Infinity.Nexus.Farm.raid.turret.TurretDefinition;
+import com.Infinity.Nexus.Farm.raid.turret.TurretRegistry;
 import com.Infinity.Nexus.Farm.screen.manager.ManagerMenu;
 import com.Infinity.Nexus.Farm.technology.EraRegistry;
 import com.Infinity.Nexus.Farm.technology.Technology;
@@ -55,7 +65,7 @@ import javax.annotation.Nonnull;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider {
+public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider, com.Infinity.Nexus.Farm.raid.AttackableByRaid {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FarmManagerBlockEntity.class);
     public static final String TECH_COLLECT = "collect";
@@ -75,6 +85,9 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
     };
 
     private final ModEnergyStorage ENERGY_STORAGE = createEnergyStorage();
+
+    /** Tosses acumulados durante o scan ({@link #processFarms}); enviados num packet só no fim. */
+    private List<FarmItemTransferPacket.TossEntry> pendingTosses = null;
 
     // --- Container Data ---
     public final ContainerData data = new ContainerData() {
@@ -137,6 +150,10 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
 
     private final List<BaseFarmBlockEntity> connectedFarms = new ArrayList<>();
     private final Map<BlockPos, FarmInfo> farmInfoMap = new HashMap<>();
+
+    /** Turrets (defesas) bindadas a este manager e prontas para atirar. */
+    private final List<TurretBlockEntity> connectedTurrets = new ArrayList<>();
+    private final Map<BlockPos, TurretInfo> turretInfoMap = new HashMap<>();
 
     private int tickCounter = 0;
     private int tier = 1;
@@ -249,6 +266,12 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
     public void tick(Level pLevel, BlockPos pPos, BlockState pState) {
         if (pLevel.isClientSide) return;
 
+        // Manager destruído por raid: não processa nada até ser restaurado.
+        if (isDestroyed()) {
+            progress = 0;
+            return;
+        }
+
         tickCounter++;
 
         if (isRedstonePowered(pPos)) {
@@ -270,7 +293,7 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         boolean hasFarms = !connectedFarms.isEmpty();
         boolean hasEnergyGenerator = connectedFarms.stream().anyMatch(f -> f instanceof EnergyGeneratorBlockEntity);
         boolean hasEnergy = ENERGY_STORAGE.getEnergyStored() > 0 ||
-                connectedEnergyWarehouses().stream().anyMatch(w -> w.getStoredEnergy() > 0);
+                connectedEnergyWarehouses().stream().anyMatch(w -> w.getStatus() && w.getStoredEnergy() > 0);
 
         boolean working = hasFarms && (hasEnergy || hasEnergyGenerator);
 
@@ -288,10 +311,51 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         setChanged(pLevel, pPos, pState);
     }
 
+    // ==================== ESTADO DESTRUÍDO (RAID) ====================
+
+    /** Manager destruído por raid: bloco permanece no mundo mas desativado. */
+    public boolean isDestroyed() {
+        if (level == null) {
+            return false;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        return state.getBlock() instanceof FarmBase && state.getValue(FarmBase.DESTROYED);
+    }
+
+    @Override
+    public boolean isRaidDestroyed() {
+        return isDestroyed();
+    }
+
+    /**
+     * Marca o manager como destruído por raid (state {@code destroyed=true}) sem
+     * remover o bloco — nenhum onRemove/drop/evento de quebra. Só desativa.
+     */
+    public void destroyByRaid() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        if (state.getBlock() instanceof FarmBase && !state.getValue(FarmBase.DESTROYED)) {
+            level.setBlock(worldPosition, state.setValue(FarmBase.DESTROYED, true), 3);
+        }
+        progress = 0;
+        setChanged();
+        level.sendBlockUpdated(worldPosition, state, level.getBlockState(worldPosition), 3);
+    }
+
     // --- Scan e Update de Farms ---
     private void scanForFarms(Level level, BlockPos centerPos) {
         connectedFarms.clear();
         farmInfoMap.clear();
+        connectedTurrets.clear();
+        turretInfoMap.clear();
+
+        // Máximo de farms de cada tipo que este manager gerencia (definido no
+        // datapack farm_type/<id>.json; -1 = ilimitado). Só conta farms BINDADAS.
+        Map<ResourceLocation, Integer> remainingPerType = new HashMap<>();
+        // Idem para defesas (turret/<id>.json).
+        Map<String, Integer> remainingTurretsPerType = new HashMap<>();
 
         int radius = ManagerConfig.scan_radius;
         for (int x = -radius; x <= radius; x++) {
@@ -299,15 +363,85 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
                 BlockPos checkPos = centerPos.offset(x, 0, z);
                 BlockEntity be = level.getBlockEntity(checkPos);
                 if (be instanceof BaseFarmBlockEntity farm) {
-                    connectedFarms.add(farm);
-                    if (!farm.isRemoved()) {
-                        farmInfoMap.put(farm.getBlockPos(), farm.getFarmInfo());
+                    // Farm bindada a OUTRO manager: nem aparece na lista.
+                    if (farm.getBoundManagerPos() != null && !farm.isBoundTo(centerPos)) {
+                        continue;
+                    }
+                    FarmType farmType = FarmTypeRegistry.getByBlock(farm.getBlockState().getBlock());
+                    if (farmType == null) {
+                        continue;
+                    }
+                    boolean boundToThis = farm.isBoundTo(centerPos);
+                    if (boundToThis) {
+                        FarmDefinition definition = FarmDefinitionReloadListener.getOrDefault(farmType.id(), farmType.definition());
+                        int maxPerManager = definition.maxPerManager();
+                        int remaining = remainingPerType.getOrDefault(farmType.id(), maxPerManager);
+                        if (maxPerManager >= 0 && remaining <= 0) {
+                            continue;
+                        }
+                        if (maxPerManager >= 0) {
+                            remainingPerType.put(farmType.id(), remaining - 1);
+                        }
+                        connectedFarms.add(farm);
+                        // Bindada: exibe o status real (ativo após o bind).
+                        if (!farm.isRemoved()) {
+                            farmInfoMap.put(farm.getBlockPos(), farm.getFarmInfo());
+                        }
+                    } else if (!farm.isRemoved()) {
+                        // Unbound: aparece na lista para ser ativada, mas não processa.
+                        farmInfoMap.put(farm.getBlockPos(), forceStatus(farm.getFarmInfo(), false));
+                    }
+                } else if (be instanceof TurretBlockEntity turret) {
+                    // Defesa bindada a OUTRO manager: nem aparece na lista.
+                    if (turret.getBoundManagerPos() != null && !turret.isBoundTo(centerPos)) {
+                        continue;
+                    }
+                    String turretId = turret.getTurretId();
+                    if (turretId == null) {
+                        continue;
+                    }
+                    boolean boundToThis = turret.isBoundTo(centerPos);
+                    if (boundToThis) {
+                        TurretDefinition definition = TurretRegistry.getById(turretId);
+                        int maxPerManager = definition != null ? definition.maxPerManager() : -1;
+                        int remaining = remainingTurretsPerType.getOrDefault(turretId, maxPerManager);
+                        if (maxPerManager >= 0 && remaining <= 0) {
+                            continue;
+                        }
+                        if (maxPerManager >= 0) {
+                            remainingTurretsPerType.put(turretId, remaining - 1);
+                        }
+                        connectedTurrets.add(turret);
+                    }
+                    // Unbound: aparece na lista para ser ativada, mas não atira.
+                    if (!turret.isRaidDestroyed()) {
+                        turretInfoMap.put(turret.getBlockPos(), buildTurretInfo(turret));
                     }
                 }
             }
         }
 
         data.set(6, connectedFarms.size());
+    }
+
+    /** Monta o {@link TurretInfo} de uma torre para a GUI do manager. */
+    private TurretInfo buildTurretInfo(TurretBlockEntity turret) {
+        String turretId = turret.getTurretId();
+        String name = turretId != null ? turretId : "";
+        int range = 16;
+        float damage = 5.0F;
+        int cooldown = 40;
+        if (turretId != null) {
+            TurretDefinition def = TurretRegistry.getById(turretId);
+            if (def != null) {
+                name = def.name();
+                range = def.range();
+                damage = def.damage();
+                cooldown = def.cooldownTicks();
+            }
+        }
+        return new TurretInfo(turretId, name, turret.isBoundTo(worldPosition), turret.getBlockPos(),
+                range, damage, cooldown);
     }
 
     private void updateFarmInfo() {
@@ -320,9 +454,29 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         farmInfoMap.putAll(updatedInfo);
     }
 
+    /** Retorna uma cópia do {@link FarmInfo} com o status forçado (farm unbound = inativa na GUI). */
+    private FarmInfo forceStatus(FarmInfo info, boolean status) {
+        return new FarmInfo(
+                info.getFarmType(),
+                info.getProductionRate(),
+                status,
+                info.getEnergyPerOperation(),
+                info.getPosition(),
+                info.getItems(),
+                info.getItemsResourcesCapacity(),
+                info.getFluids(),
+                info.getItemsFluidCapacity(),
+                info.getTier(),
+                info.getTotalProcesses(),
+                info.getLastGen());
+    }
+
     // --- Processamento ---
     private void processFarms() {
         if (connectedFarms.isEmpty()) return;
+
+        // Acumula os tosses de todo o ciclo para enviar UM packet no fim do scan.
+        pendingTosses = new ArrayList<>();
 
         List<BaseFarmBlockEntity> toRemove = new ArrayList<>();
         SourceItemHandler sourceHandler = new SourceItemHandler(itemHandler);
@@ -333,6 +487,9 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         for (BaseFarmBlockEntity farm : connectedFarms) {
             if (farm.isRemoved() || farm.getLevel() != level) {
                 toRemove.add(farm);
+                continue;
+            }
+            if (farm.isDestroyed()) {
                 continue;
             }
 
@@ -367,6 +524,7 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
 
         connectedFarms.removeAll(toRemove);
         sourceHandler.purgeEmpty();
+        flushPendingTosses();
     }
 
     // --- Conexão com Warehouses ---
@@ -427,10 +585,12 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
             return false;
         }
 
+        List<ItemStack> displayItems = pickDisplayItems(farm);
         boolean moved = false;
 
         for (WarehouseBlockEntity warehouse : connectedItemWarehouses()) {
             if (warehouse.depositFrom(farm)) {
+                notifyTransferToWarehouse(farmPos, warehouse.getBlockPos(), displayItems);
                 warehouse.setChanged();
                 farm.setChanged();
                 level.sendBlockUpdated(farm.getBlockPos(), farm.getBlockState(), farm.getBlockState(), 3);
@@ -440,6 +600,7 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
 
         for (FluidWarehouseBlockEntity warehouse : connectedFluidWarehouses()) {
             if (warehouse.depositFluidFrom(farm)) {
+                notifyTransferToWarehouse(farmPos, warehouse.getBlockPos(), displayItems);
                 warehouse.setChanged();
                 farm.setChanged();
                 level.sendBlockUpdated(farm.getBlockPos(), farm.getBlockState(), farm.getBlockState(), 3);
@@ -459,12 +620,75 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
             return false;
         }
 
+        List<ItemStack> displayItems = pickDisplayItems(farm);
         boolean moved = farm.exportVirtualResources(itemHandler);
         if (moved) {
+            notifyTransferToManager(farm, farmPos, displayItems);
             setChanged();
             level.sendBlockUpdated(farm.getBlockPos(), farm.getBlockState(), farm.getBlockState(), 3);
         }
         return moved;
+    }
+
+    // --- Munição de Defesas ---
+
+    /**
+     * Consome UMA unidade do item informado da pool do manager (munição de
+     * defesas). Ordem de consumo: inventário real do manager → warehouses de
+     * itens conectados → storage virtual das farms conectadas. Retorna true se
+     * conseguiu obter a munição.
+     */
+    public boolean consumeAmmo(ItemStack ammo) {
+        if (level == null || level.isClientSide) {
+            return false;
+        }
+        if (ammo == null || ammo.isEmpty()) {
+            return true;
+        }
+
+        // 1. Inventário real do manager
+        for (int i = 0; i < itemHandler.getSlots(); i++) {
+            ItemStack stack = itemHandler.getStackInSlot(i);
+            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, ammo)) {
+                ItemStack extracted = itemHandler.extractItem(i, 1, false);
+                if (!extracted.isEmpty()) {
+                    setChanged();
+                    return true;
+                }
+            }
+        }
+
+        // 2. Warehouses de itens conectados
+        for (WarehouseBlockEntity wh : connectedItemWarehouses()) {
+            for (int i = wh.getItemList().size() - 1; i >= 0; i--) {
+                ItemStack stack = wh.getItemList().get(i);
+                if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, ammo)) {
+                    stack.shrink(1);
+                    wh.getItemList().removeIf(ItemStack::isEmpty);
+                    wh.setChanged();
+                    return true;
+                }
+            }
+        }
+
+        // 3. Storage virtual das farms conectadas (não-warehouse)
+        for (BaseFarmBlockEntity farm : connectedFarms) {
+            if (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity ||
+                    farm instanceof EnergyWarehouseBlockEntity) {
+                continue;
+            }
+            for (int i = farm.getItemList().size() - 1; i >= 0; i--) {
+                ItemStack stack = farm.getItemList().get(i);
+                if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, ammo)) {
+                    stack.shrink(1);
+                    farm.getItemList().removeIf(ItemStack::isEmpty);
+                    farm.setChanged();
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // --- Auto Route ---
@@ -482,8 +706,11 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
                 if (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity ||
                         farm instanceof EnergyWarehouseBlockEntity) continue;
 
+                List<ItemStack> displayItems = pickDisplayItems(farm);
+
                 for (WarehouseBlockEntity warehouse : warehouses) {
                     if (warehouse.depositFrom(farm)) {
+                        notifyTransferToWarehouse(farm.getBlockPos(), warehouse.getBlockPos(), displayItems);
                         warehouse.setChanged();
                         farm.setChanged();
                         level.sendBlockUpdated(farm.getBlockPos(), farm.getBlockState(), farm.getBlockState(), 3);
@@ -492,6 +719,7 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
 
                 for (FluidWarehouseBlockEntity warehouse : fluidWarehouses) {
                     if (warehouse.depositFluidFrom(farm)) {
+                        notifyTransferToWarehouse(farm.getBlockPos(), warehouse.getBlockPos(), displayItems);
                         warehouse.setChanged();
                         farm.setChanged();
                         level.sendBlockUpdated(farm.getBlockPos(), farm.getBlockState(), farm.getBlockState(), 3);
@@ -533,17 +761,108 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
     public int collectFarm(BlockPos farmPos, ServerPlayer player) {
         BlockEntity be = level.getBlockEntity(farmPos);
         if (!(be instanceof BaseFarmBlockEntity farm)) return 0;
-        if (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity) return 0;
+        if (farm instanceof WarehouseBlockEntity || farm instanceof FluidWarehouseBlockEntity ||
+                farm instanceof EnergyWarehouseBlockEntity) return 0;
 
         int before = farm.getTotalItemCount() + farm.getTotalFluidAmount();
+        List<ItemStack> displayItems = pickDisplayItems(farm);
         depositFarmToWarehouses(farmPos);
 
         if (player != null) {
             farm.collectItemsAsPlayer(player);
         }
 
+        notifyTransferToManager(farm, farmPos, displayItems);
+
         level.sendBlockUpdated(farmPos, farm.getBlockState(), farm.getBlockState(), 3);
         return before - farm.getTotalItemCount() - farm.getTotalFluidAmount();
+    }
+
+    /**
+     * Itens representativos para a animação de transferência: TODOS os tipos do
+     * storage virtual (o último gerado quando a farm está vazia, ex.: energia),
+     * capturados antes do storage ser esvaziado.
+     */
+    private static List<ItemStack> pickDisplayItems(BaseFarmBlockEntity farm) {
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack stack : farm.getItemList()) {
+            if (!stack.isEmpty()) {
+                items.add(stack);
+            }
+        }
+        if (items.isEmpty()) {
+            ItemStack lastGen = farm.getLastGen();
+            if (!lastGen.isEmpty()) {
+                items.add(lastGen);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Dispara a animação visual (cliente) dos itens saindo da farm em direção
+     * ao manager quando a produção é depositada/coletada.
+     */
+    private void notifyTransferToManager(BaseFarmBlockEntity farm, BlockPos farmPos, List<ItemStack> displayItems) {
+        if (level instanceof ServerLevel serverLevel && !displayItems.isEmpty()) {
+            FarmItemTransferPacket.sendToNearby(serverLevel, farmPos, worldPosition, displayItems);
+        }
+    }
+
+    /**
+     * Dispara a animação visual (cliente) dos itens saindo da farm em direção a
+     * um warehouse (depósito manual ou autocoleta).
+     */
+    private void notifyTransferToWarehouse(BlockPos farmPos, BlockPos warehousePos, List<ItemStack> displayItems) {
+        if (level instanceof ServerLevel serverLevel && !displayItems.isEmpty()) {
+            FarmItemTransferPacket.sendToNearby(serverLevel, farmPos, warehousePos, displayItems);
+        }
+    }
+
+    /**
+     * Localiza de onde um input consumido realmente veio: inventário real do
+     * manager, warehouse ou outra farm (com a tech farm_sharing). Usado para a
+     * animação de consumo sair da origem correta, não só do manager.
+     */
+    public BlockPos locateInputSource(ItemStack stack) {
+        SourceItemHandler handler = new SourceItemHandler(itemHandler);
+        return handler.locateSourceFor(stack);
+    }
+
+    /**
+     * Registra um toss visual. Durante o scan ({@link #processFarms}) o toss é
+     * acumulado em {@link #pendingTosses} e enviado em UM packet no fim; fora do
+     * scan (depósito/coleta por ação do jogador) envia imediatamente.
+     */
+    public void addToss(BlockPos from, BlockPos to, ItemStack item) {
+        if (from == null || to == null || item == null || item.isEmpty() || level == null) {
+            return;
+        }
+        FarmItemTransferPacket.TossEntry entry = new FarmItemTransferPacket.TossEntry(
+                from,
+                to,
+                BuiltInRegistries.ITEM.getKey(item.getItem()),
+                Math.min(item.getCount(), 8)
+        );
+        if (pendingTosses != null) {
+            pendingTosses.add(entry);
+        } else if (level instanceof ServerLevel serverLevel) {
+            FarmItemTransferPacket.sendBatch(serverLevel, List.of(entry));
+        }
+    }
+
+    /**
+     * Envia o lote acumulado no scan em UM packet (se houver).
+     */
+    private void flushPendingTosses() {
+        if (pendingTosses == null || pendingTosses.isEmpty()) {
+            pendingTosses = null;
+            return;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            FarmItemTransferPacket.sendBatch(serverLevel, pendingTosses);
+        }
+        pendingTosses = null;
     }
 
     // --- Upgrade/Downgrade de Farms ---
@@ -569,11 +888,86 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
 
     public void toggleFarmStatus(BlockPos farmPos) {
         BlockEntity be = level.getBlockEntity(farmPos);
-        if (be instanceof BaseFarmBlockEntity farm) {
-            farm.toggleWork();
+        if (!(be instanceof BaseFarmBlockEntity farm)) return;
+
+        if (farm.isBoundTo(worldPosition)) {
+            // Desativar = unbind: a farm deixa de pertencer a este manager.
+            farm.setBoundManagerPos(null);
+            farm.setStatus(false);
             farm.setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        } else if (farm.getBoundManagerPos() == null) {
+            // Ativar = bind. Verifica dono e limite de tipo antes de vincular.
+            if (!canBindMachine(farm.getOwnerUuid())) {
+                if (level.getPlayerByUUID(ownerUuid) instanceof ServerPlayer p) {
+                    p.sendSystemMessage(Component.translatable("message.farm.bind_owner_mismatch"));
+                }
+                return;
+            }
+            FarmType farmType = FarmTypeRegistry.getByBlock(farm.getBlockState().getBlock());
+            if (farmType != null) {
+                FarmDefinition definition = FarmDefinitionReloadListener.getOrDefault(farmType.id(), farmType.definition());
+                int max = definition.maxPerManager();
+                long boundOfType = connectedFarms.stream()
+                        .filter(f -> f.getBlockState().getBlock() == farm.getBlockState().getBlock())
+                        .count();
+                if (max >= 0 && boundOfType >= max) {
+                    if (level.getPlayerByUUID(ownerUuid) instanceof ServerPlayer p) {
+                        p.sendSystemMessage(Component.translatable("message.farm.bind_limit_reached"));
+                    }
+                    return;
+                }
+            }
+            farm.setBoundManagerPos(worldPosition);
+            farm.setStatus(true);
+            farm.setChanged();
         }
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /** Liga/desliga uma defesa (turret): bind/unbind como nas farms. */
+    public void toggleTurretStatus(BlockPos turretPos) {
+        BlockEntity be = level.getBlockEntity(turretPos);
+        if (!(be instanceof TurretBlockEntity turret)) return;
+
+        if (turret.isBoundTo(worldPosition)) {
+            turret.setBoundManagerPos(null);
+            turret.setChanged();
+        } else if (turret.getBoundManagerPos() == null) {
+            if (!canBindMachine(turret.getOwnerUuid())) {
+                if (level.getPlayerByUUID(ownerUuid) instanceof ServerPlayer p) {
+                    p.sendSystemMessage(Component.translatable("message.farm.bind_owner_mismatch"));
+                }
+                return;
+            }
+            String turretId = turret.getTurretId();
+            if (turretId != null) {
+                TurretDefinition def = TurretRegistry.getById(turretId);
+                int max = def != null ? def.maxPerManager() : -1;
+                long boundOfType = connectedTurrets.stream()
+                        .filter(t -> turretId.equals(t.getTurretId()))
+                        .count();
+                if (max >= 0 && boundOfType >= max) {
+                    if (level.getPlayerByUUID(ownerUuid) instanceof ServerPlayer p) {
+                        p.sendSystemMessage(Component.translatable("message.farm.bind_limit_reached"));
+                    }
+                    return;
+                }
+            }
+            turret.setBoundManagerPos(worldPosition);
+            turret.setChanged();
+        }
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /**
+     * Verifica se uma máquina (farm/turret) pode ser bindada a este manager:
+     * o dono que colocou a máquina deve ser o mesmo dono do manager.
+     */
+    private boolean canBindMachine(UUID machineOwner) {
+        if (ownerUuid == null) {
+            return true;
+        }
+        return machineOwner == null || ownerUuid.equals(machineOwner);
     }
 
     // --- Gerenciamento do Manager ---
@@ -700,6 +1094,7 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         consumeResources(player, tech.unlockCost(), tech.unlockResources());
         PlayerFarmData.unlockTech(player, techId);
         player.sendSystemMessage(Component.translatable("message.farm.tech_unlocked", tech.name()));
+        this.maybeTriggerRaid(player, tech.raidChance(), tech.raidId());
         return true;
     }
 
@@ -715,8 +1110,10 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
             return false;
         }
 
-        // TODO if (PlayerFarmData.isTechBought(player, techId) && !tech.repurchaseAble()) {
-        if (PlayerFarmData.isTechBought(player, techId)) {
+        // Tecnologias com repurchaseAble > 0 (ou -1/true = ilimitado) permitem
+        // recomprar a máquina/incursão; o limite é controlado por canPurchase.
+        int purchases = PlayerFarmData.getTechPurchaseCount(player, techId);
+        if (purchases > 0 && !tech.canPurchase(purchases)) {
             player.sendSystemMessage(Component.translatable("message.farm.tech_already_bought"));
             return false;
         }
@@ -792,7 +1189,27 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         consumeResources(player, unlock.unlockCost(), unlock.unlockResources());
         PlayerFarmData.unlockRecipe(player, recipeId);
         player.sendSystemMessage(Component.translatable("message.farm.recipe_unlocked", recipeId));
+        this.maybeTriggerRaid(player, unlock.raidChance(), unlock.raidId());
         return true;
+    }
+
+    /**
+     * Rola a chance configurada ({@code raidChance} 0..1) de desencadear uma
+     * raid no manager ao desbloquear uma tecnologia/receita. A raid é centrada
+     * NESTE manager (uma por manager; várias raids podem ocorrer ao mesmo tempo
+     * em managers diferentes).
+     */
+    private void maybeTriggerRaid(Player player, double chance, String raidId) {
+        if (chance <= 0.0) {
+            return;
+        }
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        boolean triggered = RaidManager.tryTriggerOnUnlock(serverLevel, this.worldPosition, player.getUUID(), chance, raidId);
+        if (triggered) {
+            player.sendSystemMessage(Component.translatable("message.farm.raid_triggered"));
+        }
     }
 
     // --- Recursos (Warehouse/Player/Inventory) ---
@@ -927,6 +1344,21 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         return farmInfoMap.containsKey(pos);
     }
 
+    /** Defesas na área de scan (bindadas ou disponíveis para ativação). */
+    public List<TurretInfo> getTurretInfoList() {
+        return new ArrayList<>(turretInfoMap.values());
+    }
+
+    public boolean isTurretConnected(BlockPos pos) {
+        return turretInfoMap.containsKey(pos);
+    }
+
+    /** Indica se a farm na posição está bindada a este manager. */
+    public boolean isFarmBound(BlockPos pos) {
+        BlockEntity be = level != null ? level.getBlockEntity(pos) : null;
+        return be instanceof BaseFarmBlockEntity farm && farm.isBoundTo(worldPosition);
+    }
+
     // --- Network ---
     @Nullable
     @Override
@@ -1019,6 +1451,28 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
         tag.putInt("farmCount", index);
         tag.putInt("managerTier", tier);
         tag.putInt("managerProcesses", totalProcesses);
+
+        // Defesas (turrets) — para a GUI exibir a aba Defenses.
+        CompoundTag turretInfoTag = new CompoundTag();
+        int tIndex = 0;
+        for (Map.Entry<BlockPos, TurretInfo> entry : turretInfoMap.entrySet()) {
+            CompoundTag entryTag = new CompoundTag();
+            CompoundTag posTag = new CompoundTag();
+            posTag.putInt("x", entry.getKey().getX());
+            posTag.putInt("y", entry.getKey().getY());
+            posTag.putInt("z", entry.getKey().getZ());
+            entryTag.put("pos", posTag);
+            entryTag.putString("turretId", entry.getValue().getTurretId());
+            entryTag.putString("name", entry.getValue().getName());
+            entryTag.putBoolean("bound", entry.getValue().isBound());
+            entryTag.putInt("range", entry.getValue().getRange());
+            entryTag.putFloat("damage", entry.getValue().getDamage());
+            entryTag.putInt("cooldown", entry.getValue().getCooldownTicks());
+            turretInfoTag.put("turret_" + tIndex, entryTag);
+            tIndex++;
+        }
+        tag.put("turretInfoMap", turretInfoTag);
+        tag.putInt("turretCount", tIndex);
     }
 
     private void loadFarmInfoFromTag(CompoundTag tag) {
@@ -1095,6 +1549,25 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
             );
 
             farmInfoMap.put(pos, info);
+        }
+
+        // Defesas (turrets)
+        turretInfoMap.clear();
+        CompoundTag turretInfoTag = tag.getCompound("turretInfoMap");
+        int tCount = tag.getInt("turretCount");
+        for (int i = 0; i < tCount; i++) {
+            CompoundTag entryTag = turretInfoTag.getCompound("turret_" + i);
+            if (entryTag.isEmpty()) continue;
+            CompoundTag posTag = entryTag.getCompound("pos");
+            BlockPos pos = new BlockPos(posTag.getInt("x"), posTag.getInt("y"), posTag.getInt("z"));
+            turretInfoMap.put(pos, new TurretInfo(
+                    entryTag.getString("turretId"),
+                    entryTag.getString("name"),
+                    entryTag.getBoolean("bound"),
+                    pos,
+                    entryTag.getInt("range"),
+                    entryTag.getFloat("damage"),
+                    entryTag.getInt("cooldown")));
         }
     }
 
@@ -1216,6 +1689,40 @@ public class FarmManagerBlockEntity extends BlockEntity implements MenuProvider 
                 return real.isItemValid(slot, stack);
             }
             return false;
+        }
+
+        /**
+         * Primeira origem (na ordem de consumo: inventário real do manager,
+         * warehouses, farms compartilhadas) que contém o item. Fallback para o
+         * próprio manager quando não encontrado (ex.: consumido de combinação).
+         */
+        BlockPos locateSourceFor(ItemStack stack) {
+            if (stack == null || stack.isEmpty()) {
+                return worldPosition;
+            }
+            for (int i = 0; i < real.getSlots(); i++) {
+                ItemStack s = real.getStackInSlot(i);
+                if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, stack)) {
+                    return worldPosition;
+                }
+            }
+            for (WarehouseBlockEntity wh : warehouses()) {
+                for (ItemStack s : wh.getItemList()) {
+                    if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, stack)) {
+                        return wh.getBlockPos();
+                    }
+                }
+            }
+            if (includeFarms) {
+                for (BaseFarmBlockEntity farm : otherFarms()) {
+                    for (ItemStack s : farm.getItemList()) {
+                        if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, stack)) {
+                            return farm.getBlockPos();
+                        }
+                    }
+                }
+            }
+            return worldPosition;
         }
     }
 

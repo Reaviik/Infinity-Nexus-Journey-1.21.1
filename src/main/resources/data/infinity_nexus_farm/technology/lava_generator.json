@@ -2,6 +2,7 @@
   "id": "lava_generator",
   "era": "era_i",
   "name": "Lava Generator",
+  "description": "Generates lava to power fluid farms.",
   "icon": "infinity_nexus_farm:lava_generator",
   "repurchaseAble": 10000,
   "unlockCost": [

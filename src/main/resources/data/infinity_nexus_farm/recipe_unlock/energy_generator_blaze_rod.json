@@ -2,6 +2,7 @@
   "recipe": "infinity_nexus_farm:energy_generator/blaze_rod",
   "era": "era_ii",
   "name": "Energy Generator: Blaze Rod",
+  "description": "Burns blaze rods for a high energy output.",
   "icon": "minecraft:blaze_rod",
   "requires": ["energy_generator", "infinity_nexus_farm:energy_generator/coal"],
   "requiredTier": 2,

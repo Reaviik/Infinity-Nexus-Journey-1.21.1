@@ -6,11 +6,13 @@ import com.Infinity.Nexus.Farm.screen.manager.ManagerScreen;
 import com.Infinity.Nexus.Farm.screen.manager.utils.ResourceCounter;
 import com.Infinity.Nexus.Farm.technology.Technology;
 import com.Infinity.Nexus.Farm.technology.TechnologyRegistry;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class TechConfirmationPopup {
@@ -44,12 +46,11 @@ public class TechConfirmationPopup {
             return;
         pendingTech = tech;
         boolean unlocked = PlayerFarmData.isClientTechUnlocked(tech.id());
-        boolean bought = PlayerFarmData.isClientTechBought(tech.id());
         if (!unlocked) {
             pendingAction = TechnologyActionPacket.Action.UNLOCK;
-            //TODO
-        //} else if (!bought || tech.repurchaseAble()) {
-        //    pendingAction = TechnologyActionPacket.Action.BUY;
+        } else if (tech.canPurchase(PlayerFarmData.getClientTechPurchaseCount(tech.id()))) {
+            // Recompra permitida (repurchaseAble > 0, ou -1/true = ilimitado)
+            pendingAction = TechnologyActionPacket.Action.BUY;
         } else {
             pendingAction = null;
         }
@@ -102,7 +103,36 @@ public class TechConfirmationPopup {
                 ? List.of()
                 : (pendingAction == TechnologyActionPacket.Action.BUY ? pendingTech.buyResources() : pendingTech.unlockResources());
         int lineCount = costs.size() + resources.size();
-        return POPUP_HEIGHT + Math.max(0, lineCount - 4) * 16;
+        int textLines = wrapDescription(pendingTech.description()).size();
+        return POPUP_HEIGHT + Math.max(0, lineCount - 4) * 16 + textLines * 9 + 4;
+    }
+
+    /**
+     * Quebra a descrição em linhas que cabem dentro do popup.
+     */
+    private List<String> wrapDescription(String text) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isBlank())
+            return lines;
+        Font font = screen.getFont();
+        int maxWidth = POPUP_WIDTH - 16;
+        for (String paragraph : text.split("\n")) {
+            StringBuilder current = new StringBuilder();
+            for (String word : paragraph.split(" ")) {
+                String trial = current.isEmpty() ? word : current + " " + word;
+                if (font.width(trial) > maxWidth && !current.isEmpty()) {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                    current.append(word);
+                } else {
+                    current.setLength(0);
+                    current.append(trial);
+                }
+            }
+            if (!current.isEmpty())
+                lines.add(current.toString());
+        }
+        return lines;
     }
 
     private void confirm() {
@@ -153,13 +183,20 @@ public class TechConfirmationPopup {
         if (pendingAction == null) {
             title = Component.translatable("gui.farm.popup.already_owned", pendingTech.name());
         } else if (pendingAction == TechnologyActionPacket.Action.UNLOCK) {
-            title = Component.translatable("gui.farm.popup.unlock_title");
+            title = Component.translatable("gui.farm.popup.unlock_title", pendingTech.name());
         } else {
-            title = Component.translatable("gui.farm.popup.buy_title");
+            title = Component.translatable("gui.farm.popup.buy_title", pendingTech.name());
         }
         guiGraphics.drawString(screen.getFont(), title, px + 8, py + 6, 0xFFFFFF);
 
-        int lineY = py + 22;
+        int lineY = py + 18;
+
+        for (String line : wrapDescription(pendingTech.description())) {
+            guiGraphics.drawString(screen.getFont(), Component.literal("§7" + line), px + 8, lineY, 0xAAAAAA);
+            lineY += 9;
+        }
+
+        lineY += 4;
 
         // Custos em itens (inventário físico)
         for (ItemStack cost : costs) {

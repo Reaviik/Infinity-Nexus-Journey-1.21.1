@@ -2,6 +2,7 @@
   "id": "furnace",
   "era": "era_i",
   "name": "Furnace",
+  "description": "Smelts wood logs into charcoal.",
   "icon": "infinity_nexus_farm:furnace",
   "repurchaseAble": 10000,
   "unlockCost": [

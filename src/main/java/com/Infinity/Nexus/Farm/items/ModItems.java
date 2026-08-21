@@ -25,6 +25,8 @@ public class ModItems {
     public static final DeferredItem<Item> DARK_SAND = ITEMS.register("dark_sand", () -> new Resource(new Item.Properties())); //Gerado no CRUSHER usnao GRAVEL + energia T1
     public static final DeferredItem<Item> COPPER_AGGREGATE = ITEMS.register("copper_aggregate", () -> new Resource(new Item.Properties())); //Gerado no WASHER usando GRAVEL e água + energia T1
     public static final DeferredItem<Item> COPPER_PIECE = ITEMS.register("copper_piece", () -> new Resource(new Item.Properties())); //Gerado no WASHER usando GRAVEL e água + energia T1
+    public static final DeferredItem<Item> FLINT_ARROW = ITEMS.register("flint_arrow", () -> new UsableCoin(new Item.Properties()));
+    public static final DeferredItem<Item> STONE_CANNON_BALL = ITEMS.register("stone_cannon_ball", () -> new UsableCoin(new Item.Properties()));
     public static final DeferredItem<Item> COPPER_COIN = ITEMS.register("copper_coin", () -> new UsableCoin(new Item.Properties().rarity(Rarity.COMMON))); //Gerado no GOLEM_COPPER_PRESS usando COPPER_PIECE + energia T1-FINAL
 
     //Recursos Era II

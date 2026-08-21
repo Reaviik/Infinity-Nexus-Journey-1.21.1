@@ -1,7 +1,9 @@
 package com.Infinity.Nexus.Farm.api;
 
+import com.Infinity.Nexus.Farm.recipe.FarmRecipeUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -18,7 +20,9 @@ import java.util.List;
  *   "requiredInputs": 1,
  *   "baseEnergyPerOperation": 0,
  *   "baseProductionRate": 1.0,
+ *   "maxPerManager": -1,
  *   "tierThresholds": [100, 1000, 25000, 300000, 1000000],
+ *   "repairCost": { "item": "minecraft:copper_ingot", "count": 8 },
  *   "render": {
  *     "enabled": true,
  *     "scale": 0.5,
@@ -39,13 +43,15 @@ public record FarmDefinition(
         int requiredInputs,
         int baseEnergyPerOperation,
         float baseProductionRate,
+        int maxPerManager,
         List<Integer> tierThresholds,
         ItemRenderConfig render,
-        int energyCapacity
+        int energyCapacity,
+        ItemStack repairCost
 ) {
 
     public static final FarmDefinition DEFAULT =
-            new FarmDefinition(1000, 10000, 10, 1, 0, 1.0f, List.of(100, 1000, 25000, 300000, 1000000), ItemRenderConfig.DEFAULT, 0);
+            new FarmDefinition(1000, 10000, 10, 1, 0, 1.0f, -1, List.of(100, 1000, 25000, 300000, 1000000), ItemRenderConfig.DEFAULT, 0, ItemStack.EMPTY);
 
     public static final Codec<FarmDefinition> CODEC = RecordCodecBuilder.create(inst ->
             inst.group(
@@ -55,11 +61,13 @@ public record FarmDefinition(
                     Codec.intRange(1, 64).optionalFieldOf("requiredInputs", 1).forGetter(FarmDefinition::requiredInputs),
                     Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("baseEnergyPerOperation", 0).forGetter(FarmDefinition::baseEnergyPerOperation),
                     Codec.floatRange(0.0f, 100.0f).optionalFieldOf("baseProductionRate", 1.0f).forGetter(FarmDefinition::baseProductionRate),
+                    Codec.intRange(-1, Integer.MAX_VALUE).optionalFieldOf("maxPerManager", -1).forGetter(FarmDefinition::maxPerManager),
                     Codec.INT.listOf()
                             .optionalFieldOf("tierThresholds", List.of(100, 1000, 25000, 300000, 1000000))
                             .forGetter(FarmDefinition::tierThresholds),
                     ItemRenderConfig.CODEC.optionalFieldOf("render", ItemRenderConfig.DEFAULT).forGetter(FarmDefinition::render),
-                    Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("energyCapacity", 0).forGetter(FarmDefinition::energyCapacity)
+                    Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("energyCapacity", 0).forGetter(FarmDefinition::energyCapacity),
+                    FarmRecipeUtils.ITEM_STACK_CODEC.optionalFieldOf("repairCost", ItemStack.EMPTY).forGetter(FarmDefinition::repairCost)
             ).apply(inst, FarmDefinition::new)
     );
 

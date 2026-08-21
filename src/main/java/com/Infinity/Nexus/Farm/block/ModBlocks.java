@@ -46,6 +46,14 @@ public class ModBlocks {
 
     public static final DeferredBlock<Block> MELTER = registerBlock("melter", () -> new Melter(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(3.0f).sound(SoundType.STONE).noOcclusion()));
 
+    //Defesa (canhão/balista atiram nos mobs da raid; config em data/<ns>/turret/)
+    public static final DeferredBlock<Block> CANNON = registerBlock("cannon", () -> new Cannon(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredBlock<Block> BALLISTA = registerBlock("ballista", () -> new Ballista(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(3.0f).sound(SoundType.WOOD).noOcclusion()));
+
+    //Munição das defesas (fabricadas com energia)
+    public static final DeferredBlock<Block> FLETCHER = registerBlock("fletcher", () -> new Fletcher(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(3.0f).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredBlock<Block> TUMBLER = registerBlock("tumbler", () -> new Tumbler(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0f).sound(SoundType.STONE).noOcclusion()));
+
     //Others
     public static final DeferredBlock<Block> FARM_FLOOR = registerBlock("farm_floor", () -> new FarmFloor(BlockBehaviour.Properties.of().strength(2.0f, 6.0f).sound(SoundType.COPPER).mapColor(MapColor.STONE)));
     private static <T extends Block> DeferredBlock<T> registerBlock(String name, Supplier<T> block) {

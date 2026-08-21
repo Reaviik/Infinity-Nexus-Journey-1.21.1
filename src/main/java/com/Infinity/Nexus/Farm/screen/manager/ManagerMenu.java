@@ -6,6 +6,7 @@ import com.Infinity.Nexus.Core.slots.InputSlot;
 import com.Infinity.Nexus.Farm.block.ModBlocks;
 import com.Infinity.Nexus.Farm.block.entity.FarmManagerBlockEntity;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
+import com.Infinity.Nexus.Farm.component.TurretInfo;
 import com.Infinity.Nexus.Farm.networking.packet.FarmActionPacket;
 import com.Infinity.Nexus.Farm.networking.packet.ManagerAutoCollectPacket;
 import com.Infinity.Nexus.Farm.networking.packet.ManagerUpgradePacket;
@@ -159,6 +160,13 @@ public class ManagerMenu extends BaseAbstractContainerMenu {
         var managerPos = blockEntity.getBlockPos();
         var farmPos = farm.getPosition();
         var packet = new ToggleFarmStatusPacket(managerPos, farmPos);
+        PacketDistributor.sendToServer(packet);
+    }
+
+    public void toggleTurretStatus(TurretInfo turret) {
+        var managerPos = blockEntity.getBlockPos();
+        var turretPos = turret.getPosition();
+        var packet = new ToggleFarmStatusPacket(managerPos, turretPos);
         PacketDistributor.sendToServer(packet);
     }
 

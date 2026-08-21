@@ -2,6 +2,7 @@
   "id": "melter",
   "era": "era_i",
   "name": "Melter",
+  "description": "Melts copper aggregate into copper pieces and ingots.",
   "icon": "infinity_nexus_farm:melter",
   "repurchaseAble": 10000,
   "unlockCost": [
@@ -22,5 +23,5 @@
     "gravel_washer"
   ],
   "requiredTier": 1,
-  "position": "2:6"
+  "position": "2:5"
 }

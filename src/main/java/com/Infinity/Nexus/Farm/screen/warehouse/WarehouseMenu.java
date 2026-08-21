@@ -2,6 +2,7 @@ package com.Infinity.Nexus.Farm.screen.warehouse;
 
 import com.Infinity.Nexus.Core.screen.BaseAbstractContainerMenu;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.EnergyWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.FluidWarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.WarehouseBlockEntity;
 import com.Infinity.Nexus.Farm.networking.packet.WarehouseActionPacket;
@@ -29,7 +30,9 @@ public class WarehouseMenu extends BaseAbstractContainerMenu {
 
     private static BaseFarmBlockEntity resolveBlockEntity(Inventory playerInventory, FriendlyByteBuf extraData) {
         BlockEntity be = playerInventory.player.level().getBlockEntity(extraData.readBlockPos());
-        if (be instanceof WarehouseBlockEntity || be instanceof FluidWarehouseBlockEntity) {
+        if (be instanceof WarehouseBlockEntity
+                || be instanceof FluidWarehouseBlockEntity
+                || be instanceof EnergyWarehouseBlockEntity) {
             return (BaseFarmBlockEntity) be;
         }
         playerInventory.player.closeContainer();
@@ -43,6 +46,14 @@ public class WarehouseMenu extends BaseAbstractContainerMenu {
 
     public boolean isFluidWarehouse() {
         return blockEntity instanceof FluidWarehouseBlockEntity;
+    }
+
+    public boolean isEnergyWarehouse() {
+        return blockEntity instanceof EnergyWarehouseBlockEntity;
+    }
+
+    public boolean isItemWarehouse() {
+        return blockEntity instanceof WarehouseBlockEntity;
     }
 
     @Override

@@ -1,20 +1,31 @@
 {
-  "multipart": [
-    {
-      "when": { "facing": "east" },
-      "apply": { "model": "infinity_nexus_farm:block/energy_generator", "y": 90 }
+  "variants": {
+    "destroyed=false,facing=east": {
+      "model": "infinity_nexus_farm:block/energy_generator",
+      "y": 90
     },
-    {
-      "when": { "facing": "south" },
-      "apply": { "model": "infinity_nexus_farm:block/energy_generator", "y": 180 }
+    "destroyed=false,facing=south": {
+      "model": "infinity_nexus_farm:block/energy_generator",
+      "y": 180
     },
-    {
-      "when": { "facing": "west" },
-      "apply": { "model": "infinity_nexus_farm:block/energy_generator", "y": 270 }
+    "destroyed=false,facing=west": {
+      "model": "infinity_nexus_farm:block/energy_generator",
+      "y": 270
     },
-    {
-      "when": { "facing": "north" },
-      "apply": { "model": "infinity_nexus_farm:block/energy_generator" }
+    "destroyed=false,facing=north": {
+      "model": "infinity_nexus_farm:block/energy_generator"
+    },
+    "destroyed=true,facing=east": {
+      "model": "infinity_nexus_farm:block/destroyed_overlay"
+    },
+    "destroyed=true,facing=south": {
+      "model": "infinity_nexus_farm:block/destroyed_overlay"
+    },
+    "destroyed=true,facing=west": {
+      "model": "infinity_nexus_farm:block/destroyed_overlay"
+    },
+    "destroyed=true,facing=north": {
+      "model": "infinity_nexus_farm:block/destroyed_overlay"
     }
-  ]
+  }
 }

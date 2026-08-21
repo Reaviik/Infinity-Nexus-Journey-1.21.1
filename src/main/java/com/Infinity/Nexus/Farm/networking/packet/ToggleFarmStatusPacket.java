@@ -3,6 +3,7 @@ package com.Infinity.Nexus.Farm.networking.packet;
 import com.Infinity.Nexus.Farm.InfinityNexusFarm;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.FarmManagerBlockEntity;
+import com.Infinity.Nexus.Farm.block.entity.TurretBlockEntity;
 import com.Infinity.Nexus.Farm.networking.PacketValidation;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -37,12 +38,14 @@ public record ToggleFarmStatusPacket(BlockPos managerPos, BlockPos farmPos) impl
             if (!(be instanceof FarmManagerBlockEntity manager)) return;
 
             if (!PacketValidation.canAccessManager(context, manager)) return;
-            if (!manager.isFarmConnected(packet.farmPos())) return;
 
-            BlockEntity farmBe = level.getBlockEntity(packet.farmPos());
-            if (farmBe instanceof BaseFarmBlockEntity baseFarm) {
-                baseFarm.toggleWork();
-                baseFarm.setChanged();
+            BlockEntity machine = level.getBlockEntity(packet.farmPos());
+            if (machine instanceof BaseFarmBlockEntity) {
+                if (!manager.isFarmConnected(packet.farmPos())) return;
+                manager.toggleFarmStatus(packet.farmPos());
+            } else if (machine instanceof TurretBlockEntity) {
+                if (!manager.isTurretConnected(packet.farmPos())) return;
+                manager.toggleTurretStatus(packet.farmPos());
             }
         });
     }

@@ -2,6 +2,7 @@
   "id": "incursion_z",
   "era": "era_i",
   "name": "Incursion I",
+  "description": "Unlocks a raid that rewards rare resources.",
   "icon": "infinity_nexus_farm:sun_coin",
   "repurchaseAble": 1,
   "unlockResources": [{ "item": "infinity_nexus_farm:gold_bar", "count": 1 }],

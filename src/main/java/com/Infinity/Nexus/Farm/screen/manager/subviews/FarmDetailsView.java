@@ -3,6 +3,7 @@ package com.Infinity.Nexus.Farm.screen.manager.subviews;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
 import com.Infinity.Nexus.Farm.block.entity.EnergyGeneratorBlockEntity;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
+import com.Infinity.Nexus.Farm.component.TurretInfo;
 import com.Infinity.Nexus.Farm.screen.manager.ManagerScreen;
 import com.Infinity.Nexus.Farm.screen.manager.utils.NumberFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,9 +22,15 @@ public class FarmDetailsView {
     }
 
     public void render(GuiGraphics guiGraphics) {
-        if (screen.getSelectedFarm() == null) {
+        if (screen.getSelectedFarm() == null && screen.getSelectedTurret() == null) {
             guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.select_farm"), DETAIL_X, DETAIL_Y, 0xAAAAAA);
             guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.to_see_details"), DETAIL_X, DETAIL_Y + 12, 0xAAAAAA);
+            return;
+        }
+
+        // Defesa (turret): detalhes próprios.
+        if (screen.getSelectedTurret() != null) {
+            renderTurretDetails(guiGraphics, screen.getSelectedTurret());
             return;
         }
 
@@ -96,5 +103,24 @@ public class FarmDetailsView {
         // Exibir total de processos
         int totalProc = selectedFarm.getTotalProcesses();
         guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.processes", NumberFormatting.compact(totalProc)), DETAIL_X, DETAIL_Y + 98, 0xAAAAAA);
+    }
+
+    private void renderTurretDetails(GuiGraphics guiGraphics, TurretInfo turret) {
+        String type = turret.getName();
+        if (type == null || type.isEmpty()) type = turret.getTurretId();
+        if (type.length() > 18) type = type.substring(0, 16) + "...";
+        guiGraphics.drawString(screen.getFont(), "§6" + type, DETAIL_X, DETAIL_Y, 0xFFFFFF);
+
+        String status = turret.isBound()
+                ? Component.translatable("gui.farm.active").getString()
+                : Component.translatable("gui.farm.inactive").getString();
+        guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.status_label", status), DETAIL_X, DETAIL_Y + 14, 0xAAAAAA);
+
+        String pos = turret.getPosition().getX() + ", " + turret.getPosition().getY() + ", " + turret.getPosition().getZ();
+        guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.pos", pos), DETAIL_X, DETAIL_Y + 26, 0xAAAAAA);
+
+        guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.turret.range", turret.getRange()), DETAIL_X, DETAIL_Y + 38, 0xAAAAAA);
+        guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.turret.damage", turret.getDamage()), DETAIL_X, DETAIL_Y + 50, 0xAAAAAA);
+        guiGraphics.drawString(screen.getFont(), Component.translatable("gui.farm.turret.cooldown", turret.getCooldownTicks()), DETAIL_X, DETAIL_Y + 62, 0xAAAAAA);
     }
 }

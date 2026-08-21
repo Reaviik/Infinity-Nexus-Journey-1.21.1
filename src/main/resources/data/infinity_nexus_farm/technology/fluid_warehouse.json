@@ -2,6 +2,7 @@
   "id": "fluid_warehouse",
   "era": "era_i",
   "name": "Fluid Warehouse",
+  "description": "Stores large amounts of fluids for your farms.",
   "icon": "infinity_nexus_farm:fluid_warehouse",
   "repurchaseAble": 10000,
   "unlockCost": [
@@ -22,5 +23,5 @@
     "lava_generator"
   ],
   "requiredTier": 1,
-  "position": "2:2"
+  "position": "1:3"
 }

@@ -2,6 +2,7 @@
   "recipe": "infinity_nexus_farm:energy_generator/wood_log",
   "era": "era_i",
   "name": "Energy Generator: Wood Log",
+  "description": "Burns wood logs to generate energy.",
   "icon": "infinity_nexus_farm:wood_log",
   "requires": ["energy_generator"],
   "requiredTier": 1,

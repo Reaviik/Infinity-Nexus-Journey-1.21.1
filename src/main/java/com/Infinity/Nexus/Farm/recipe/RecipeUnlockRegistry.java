@@ -145,7 +145,7 @@ public class RecipeUnlockRegistry {
                 break;
             }
         }
-        return new RecipeUnlock(holder.id(), "era_i", name, icon, List.of(), recipe.tier(), cost, List.of(), "");
+        return new RecipeUnlock(holder.id(), "era_i", name, "", icon, List.of(), recipe.tier(), cost, List.of(), "", 0.0, "");
     }
 
     private static Level resolveServerLevel() {

@@ -1,8 +1,9 @@
 {
   "itemCapacity": 10000,
   "fluidCapacity": 0,
-  "maxStorageTypes": 1,
+  "maxStorageTypes": 8,
   "tierThresholds": [100, 1000, 25000, 300000, 1000000],
+  "repairCost": { "item": "minecraft:copper_ingot", "count": 24 },
   "render": {
     "enabled": true,
     "scale": 0.5,

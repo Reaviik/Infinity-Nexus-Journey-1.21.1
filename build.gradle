@@ -13,7 +13,11 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-version = mod_version
+static def getBuildNumber() {
+    return new Date().format('yyyyMMdd')
+}
+
+version = "${mod_version}-build.${getBuildNumber()}"
 group = mod_group_id
 
 repositories {
@@ -169,8 +173,27 @@ publishing {
     }
     repositories {
         maven {
-            url "file://${project.projectDir}/repo"
+            url = "file://${project.projectDir}/repo"
         }
+    }
+}
+
+// Configuração para resolver o erro de teste
+test {
+    useJUnitPlatform()
+    // Desabilita relatórios para evitar conflitos
+    reports {
+        junitXml.required = false
+        html.required = false
+    }
+}
+
+// Se tiver tasks de teste customizadas
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    reports {
+        junitXml.required = false
+        html.required = false
     }
 }
 

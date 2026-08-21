@@ -69,6 +69,18 @@ public class ModBlockEntities {
             BLOCK_ENTITY.register("melter_block_entity", () -> BlockEntityType.Builder.of(
                     MelterBlockEntity::new, ModBlocks.MELTER.get()).build(null));
 
+    public static final Supplier<BlockEntityType<TurretBlockEntity>> TURRET_BE =
+            BLOCK_ENTITY.register("turret_block_entity", () -> BlockEntityType.Builder.of(
+                    TurretBlockEntity::new, ModBlocks.CANNON.get(), ModBlocks.BALLISTA.get()).build(null));
+
+    public static final Supplier<BlockEntityType<FletcherBlockEntity>> FLETCHER_BE =
+            BLOCK_ENTITY.register("fletcher_block_entity", () -> BlockEntityType.Builder.of(
+                    FletcherBlockEntity::new, ModBlocks.FLETCHER.get()).build(null));
+
+    public static final Supplier<BlockEntityType<TumblerBlockEntity>> TUMBLER_BE =
+            BLOCK_ENTITY.register("tumbler_block_entity", () -> BlockEntityType.Builder.of(
+                    TumblerBlockEntity::new, ModBlocks.TUMBLER.get()).build(null));
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITY.register(eventBus);
     }

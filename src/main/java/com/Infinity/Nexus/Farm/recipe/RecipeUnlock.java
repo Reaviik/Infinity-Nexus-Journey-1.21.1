@@ -27,7 +27,9 @@ import java.util.List;
  *   "requiredTier": 1,
  *   "unlockCost": [ { "item": "minecraft:oak_log", "count": 12 } ],
  *   "unlockResources": [],
- *   "position": "2:1"
+ *   "position": "2:1",
+ *   "raidChance": 0.5,
+ *   "raidId": "infinity_nexus_farm:incursion_z"
  * }
  * </pre>
  */
@@ -35,21 +37,27 @@ public record RecipeUnlock(
         ResourceLocation recipeId,
         String era,
         String name,
+        String description,
         ItemStack icon,
         List<String> requires,
         int requiredTier,
         List<ItemStack> unlockCost,
         List<ItemStack> unlockResources,
-        String position
+        String position,
+        double raidChance,
+        String raidId
 ) {
     public RecipeUnlock {
         era = era != null ? era : "era_i";
         name = name != null ? name : "";
+        description = description != null ? description : "";
         icon = icon != null ? icon : ItemStack.EMPTY;
         requires = requires != null ? List.copyOf(requires) : List.of();
         unlockCost = unlockCost != null ? List.copyOf(unlockCost) : List.of();
         unlockResources = unlockResources != null ? List.copyOf(unlockResources) : List.of();
         position = position != null ? position : "";
+        raidChance = Math.max(0.0, Math.min(1.0, raidChance));
+        raidId = raidId != null ? raidId : "";
     }
 
     /**
@@ -75,12 +83,15 @@ public record RecipeUnlock(
                     ResourceLocation.CODEC.fieldOf("recipe").forGetter(RecipeUnlock::recipeId),
                     Codec.STRING.optionalFieldOf("era", "era_i").forGetter(RecipeUnlock::era),
                     Codec.STRING.optionalFieldOf("name", "").forGetter(RecipeUnlock::name),
+                    Codec.STRING.optionalFieldOf("description", "").forGetter(RecipeUnlock::description),
                     FarmRecipeUtils.ITEM_STACK_CODEC.optionalFieldOf("icon", ItemStack.EMPTY).forGetter(RecipeUnlock::icon),
                     Codec.STRING.listOf().optionalFieldOf("requires", List.of()).forGetter(RecipeUnlock::requires),
                     Codec.intRange(1, 8).optionalFieldOf("requiredTier", 1).forGetter(RecipeUnlock::requiredTier),
                     FarmRecipeUtils.ITEM_STACK_CODEC.listOf().optionalFieldOf("unlockCost", List.of()).forGetter(RecipeUnlock::unlockCost),
                     FarmRecipeUtils.ITEM_STACK_CODEC.listOf().optionalFieldOf("unlockResources", List.of()).forGetter(RecipeUnlock::unlockResources),
-                    Codec.STRING.optionalFieldOf("position", "").forGetter(RecipeUnlock::position)
+                    Codec.STRING.optionalFieldOf("position", "").forGetter(RecipeUnlock::position),
+                    Codec.doubleRange(0.0, 1.0).optionalFieldOf("raidChance", 0.0).forGetter(RecipeUnlock::raidChance),
+                    Codec.STRING.optionalFieldOf("raidId", "").forGetter(RecipeUnlock::raidId)
             ).apply(inst, RecipeUnlock::new)
     );
 
@@ -92,11 +103,14 @@ public record RecipeUnlock(
                             ResourceLocation.STREAM_CODEC.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
+                            ByteBufCodecs.STRING_UTF8.decode(buf),
                             ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
                             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
                             ByteBufCodecs.VAR_INT.decode(buf),
                             ItemStack.LIST_STREAM_CODEC.decode(buf),
                             ItemStack.LIST_STREAM_CODEC.decode(buf),
+                            ByteBufCodecs.STRING_UTF8.decode(buf),
+                            ByteBufCodecs.DOUBLE.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf)
                     );
                 }
@@ -106,12 +120,15 @@ public record RecipeUnlock(
                     ResourceLocation.STREAM_CODEC.encode(buf, unlock.recipeId());
                     ByteBufCodecs.STRING_UTF8.encode(buf, unlock.era());
                     ByteBufCodecs.STRING_UTF8.encode(buf, unlock.name());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, unlock.description());
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, unlock.icon());
                     ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).encode(buf, unlock.requires());
                     ByteBufCodecs.VAR_INT.encode(buf, unlock.requiredTier());
                     ItemStack.LIST_STREAM_CODEC.encode(buf, unlock.unlockCost());
                     ItemStack.LIST_STREAM_CODEC.encode(buf, unlock.unlockResources());
                     ByteBufCodecs.STRING_UTF8.encode(buf, unlock.position());
+                    ByteBufCodecs.DOUBLE.encode(buf, unlock.raidChance());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, unlock.raidId());
                 }
             };
 }

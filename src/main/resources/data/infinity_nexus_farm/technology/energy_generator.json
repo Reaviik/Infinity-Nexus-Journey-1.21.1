@@ -2,6 +2,7 @@
   "id": "energy_generator",
   "era": "era_i",
   "name": "Energy Generator",
+  "description": "Burns fuel to generate energy for your farms.",
   "icon": "infinity_nexus_farm:energy_generator",
   "repurchaseAble": 10000,
   "unlockCost": [

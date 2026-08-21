@@ -2,8 +2,13 @@ package com.Infinity.Nexus.Farm.events;
 
 import com.Infinity.Nexus.Farm.InfinityNexusFarm;
 import com.Infinity.Nexus.Farm.api.FarmDefinitionReloadListener;
+import com.Infinity.Nexus.Farm.block.common.FarmBase;
+import com.Infinity.Nexus.Farm.block.common.TurretBase;
 import com.Infinity.Nexus.Farm.block.entity.BaseFarmBlockEntity;
 import com.Infinity.Nexus.Farm.client.PlayerFarmData;
+import com.Infinity.Nexus.Farm.raid.RaidManager;
+import com.Infinity.Nexus.Farm.raid.RaidReloadListener;
+import com.Infinity.Nexus.Farm.raid.turret.TurretReloadListener;
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlockRegistry;
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlockReloadListener;
 import com.Infinity.Nexus.Farm.technology.EraReloadListener;
@@ -20,6 +25,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +42,15 @@ public class Listeners {
 
     @SubscribeEvent
     public static void onWorldLoad(LevelEvent.Load event) {
+        // Restaura uma raid salva (unload/restart) quando a dimensão carrega.
+        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            RaidManager.onLevelLoad(serverLevel);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Pre event) {
+        RaidManager.tick();
     }
 
     @SubscribeEvent
@@ -44,6 +59,8 @@ public class Listeners {
         TechnologyReloadListener.register(event);
         EraReloadListener.register(event);
         RecipeUnlockReloadListener.register(event);
+        RaidReloadListener.register(event);
+        TurretReloadListener.register(event);
     }
 
     @SubscribeEvent
@@ -84,6 +101,18 @@ public class Listeners {
 
     @SubscribeEvent
     public static void onBlockBreakStarter(BlockEvent.BreakEvent event){
+        // Durante uma raid ativa que cobre a máquina, farms e managers NÃO podem
+        // ser quebrados (torres de defesa continuam livres para reposicionar).
+        if (event.getState().getBlock() instanceof FarmBase
+                && !(event.getState().getBlock() instanceof TurretBase)
+                && RaidManager.isUnderRaidProtection(event.getLevel(), event.getPos())) {
+            if (event.getPlayer() instanceof ServerPlayer sp) {
+                sp.sendSystemMessage(Component.translatable("message.farm.raid_blocks_break"));
+            }
+            event.setCanceled(true);
+            return;
+        }
+
         Player player = event.getPlayer();
         BlockEntity entity = event.getLevel().getBlockEntity(event.getPos());
 
@@ -123,5 +152,19 @@ public class Listeners {
             }
         }
         // O manager grava os próprios dados no item dropado em FarmManager#onRemove
+    }
+
+    @SubscribeEvent
+    public static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
+        // Durante uma raid ativa que cobre a posição, farms e managers NÃO podem
+        // ser colocados (torres de defesa continuam livres para reforçar).
+        if (event.getPlacedBlock().getBlock() instanceof FarmBase
+                && !(event.getPlacedBlock().getBlock() instanceof TurretBase)
+                && RaidManager.isUnderRaidProtection(event.getLevel(), event.getPos())) {
+            if (event.getEntity() instanceof ServerPlayer sp) {
+                sp.sendSystemMessage(Component.translatable("message.farm.raid_blocks_place"));
+            }
+            event.setCanceled(true);
+        }
     }
 }

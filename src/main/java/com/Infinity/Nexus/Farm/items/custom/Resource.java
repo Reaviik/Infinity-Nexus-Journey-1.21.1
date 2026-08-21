@@ -1,6 +1,5 @@
 package com.Infinity.Nexus.Farm.items.custom;
 
-import com.Infinity.Nexus.Farm.client.PlayerFarmData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;

@@ -66,9 +66,9 @@ public class RecipeUnlockReloadListener extends SimpleJsonResourceReloadListener
                         "recipe_unlock '{}' tem position inválida '{}' (esperado \"linha:coluna\" 1-4:1-9); usando posição automática",
                         unlock.recipeId(), unlock.position());
                 unlocks.remove(unlock);
-                unlocks.add(new RecipeUnlock(unlock.recipeId(), unlock.era(), unlock.name(), unlock.icon(),
+                unlocks.add(new RecipeUnlock(unlock.recipeId(), unlock.era(), unlock.name(), unlock.description(), unlock.icon(),
                         unlock.requires(), unlock.requiredTier(), unlock.unlockCost(),
-                        unlock.unlockResources(), ""));
+                        unlock.unlockResources(), "", unlock.raidChance(), unlock.raidId()));
             }
         }
     }

@@ -2,6 +2,7 @@ package com.Infinity.Nexus.Farm.screen.manager;
 
 import com.Infinity.Nexus.Farm.InfinityNexusFarm;
 import com.Infinity.Nexus.Farm.component.FarmInfo;
+import com.Infinity.Nexus.Farm.component.TurretInfo;
 import com.Infinity.Nexus.Farm.recipe.RecipeUnlock;
 import com.Infinity.Nexus.Farm.screen.manager.popup.RecipeConfirmationPopup;
 import com.Infinity.Nexus.Farm.screen.manager.popup.TechConfirmationPopup;
@@ -35,11 +36,15 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
     // Componentes e Estado
     private int tickCounter = 0;
     private FarmInfo selectedFarm = null;
+    private TurretInfo selectedTurret = null;
     private BlockEntity selectedBlockEntity = null;
     private int selectedEra = -1;
 
     // Aba ativa dentro da era selecionada: 0 = Tecnologias, 1 = Receitas
     private int selectedTab = 0;
+
+    // Aba da lista de máquinas: 0 = Farms, 1 = Defenses
+    private int selectedListTab = 0;
 
     // Assinatura da última lista de farms reconstruída (rebuild por diff)
     private String lastFarmSignature = "";
@@ -104,6 +109,18 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
         return selectedFarm;
     }
 
+    public TurretInfo getSelectedTurret() {
+        return selectedTurret;
+    }
+
+    public int getSelectedListTab() {
+        return selectedListTab;
+    }
+
+    public void setSelectedListTab(int tab) {
+        this.selectedListTab = tab;
+    }
+
     public BlockEntity getSelectedBlockEntity() {
         return selectedBlockEntity;
     }
@@ -147,6 +164,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
 
         energyView.assign();
         syncSelectedFarm();
+        syncSelectedTurret();
         lastFarmSignature = farmSignature();
         rebuild();
     }
@@ -161,8 +179,20 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
 
     public void selectFarm(FarmInfo farm) {
         this.selectedFarm = farm;
+        this.selectedTurret = null;
         if (menu.getBlockEntity().getLevel() != null && farm != null) {
             this.selectedBlockEntity = menu.getBlockEntity().getLevel().getBlockEntity(farm.getPosition());
+        } else {
+            this.selectedBlockEntity = null;
+        }
+        rebuild();
+    }
+
+    public void selectTurret(TurretInfo turret) {
+        this.selectedTurret = turret;
+        this.selectedFarm = null;
+        if (menu.getBlockEntity().getLevel() != null && turret != null) {
+            this.selectedBlockEntity = menu.getBlockEntity().getLevel().getBlockEntity(turret.getPosition());
         } else {
             this.selectedBlockEntity = null;
         }
@@ -197,6 +227,35 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
         }
     }
 
+    /** Sincroniza a seleção da aba Defenses (turrets) com o estado do manager. */
+    private void syncSelectedTurret() {
+        List<TurretInfo> turrets = menu.getBlockEntity().getTurretInfoList();
+        if (turrets.isEmpty()) {
+            selectedTurret = null;
+            selectedBlockEntity = null;
+            return;
+        }
+        if (selectedTurret != null) {
+            boolean found = false;
+            for (TurretInfo t : turrets) {
+                if (t.getPosition().equals(selectedTurret.getPosition())) {
+                    selectedTurret = t;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                selectedTurret = turrets.get(0);
+            }
+        } else {
+            selectedTurret = turrets.get(0);
+        }
+
+        if (selectedTurret != null && menu.getBlockEntity().getLevel() != null) {
+            selectedBlockEntity = menu.getBlockEntity().getLevel().getBlockEntity(selectedTurret.getPosition());
+        }
+    }
+
     /**
      * Assinatura determinística da lista de farms (posição + status + tier),
      * usada para reconstruir a GUI apenas quando algo muda de fato.
@@ -206,11 +265,18 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
             return "";
         List<FarmInfo> farms = menu.getBlockEntity().getFarmInfoList();
         StringBuilder sb = new StringBuilder();
+        sb.append(menu.isAutoCollectEnabled()).append(';');
         farms.stream()
                 .sorted((a, b) -> a.getPosition().compareTo(b.getPosition()))
                 .forEach(f -> sb.append(f.getPosition()).append(':')
                         .append(f.getStatus()).append(':')
                         .append(f.getTier()).append(';'));
+        List<TurretInfo> turrets = menu.getBlockEntity().getTurretInfoList();
+        sb.append("T;");
+        turrets.stream()
+                .sorted((a, b) -> a.getPosition().compareTo(b.getPosition()))
+                .forEach(t -> sb.append(t.getPosition()).append(':')
+                        .append(t.isBound()).append(';'));
         return sb.toString();
     }
 
@@ -298,6 +364,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerMenu> {
             if (!signature.equals(lastFarmSignature)) {
                 lastFarmSignature = signature;
                 syncSelectedFarm();
+                syncSelectedTurret();
                 rebuild();
             }
         }

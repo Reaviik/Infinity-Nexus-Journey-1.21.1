@@ -1,0 +1,12 @@
+{
+  "type": "infinity_nexus_farm:tumbler",
+  "tier": 1,
+  "energy": 40,
+  "count": 1.0,
+  "outputs": [
+    { "ingredient": "infinity_nexus_farm:stone_cannon_ball", "count": 1, "chance": 0.8 }
+  ],
+  "inputs": [
+    { "ingredient": "minecraft:cobblestone", "count": 3, "chance": 1.0 }
+  ]
+}

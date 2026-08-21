@@ -2,6 +2,7 @@
   "id": "quarry",
   "era": "era_i",
   "name": "Quarry",
+  "description": "Mines cobblestone and rich cobblestone from the ground.",
   "icon": "infinity_nexus_farm:quarry",
   "repurchaseAble": 10000,
   "unlockCost": [
@@ -22,5 +23,5 @@
     "energy_generator"
   ],
   "requiredTier": 1,
-  "position": "2:3"
+  "position": "2:2"
 }

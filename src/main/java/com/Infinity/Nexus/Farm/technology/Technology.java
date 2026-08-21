@@ -30,6 +30,10 @@ import java.util.function.Function;
  *     <li>position - posição do botão na GUI no formato {@code "linha:coluna"} (1-based),
  *         dentro de um grid de 4 linhas x 9 colunas. Vazio = posicionamento automático</li>
  *     <li>repurchaseAble - se verdadeiro (ou > 0), permite recomprar a máquina/incursão mesmo após já comprada</li>
+ *     <li>raidChance - chance (0.0 a 1.0) de desencadear uma raid no manager ao
+ *         LIBERAR esta tecnologia (0 = nunca, 1 = sempre)</li>
+ *     <li>raidId - id da raid dos datapacks ({@code data/<ns>/raid/<id>.json})
+ *         a desencadear; vazio sorteia uma raid aleatória</li>
  * </ul>
  * <p>
  * As tecnologias são carregadas de datapacks em
@@ -41,6 +45,7 @@ public record Technology(
         String id,
         String era,
         String name,
+        String description,
         ItemStack icon,
         List<ItemStack> unlockCost,
         List<ItemStack> buyCost,
@@ -50,9 +55,13 @@ public record Technology(
         List<String> requires,
         int requiredTier,
         String position,
-        int repurchaseAble
+        int repurchaseAble,
+        double raidChance,
+        String raidId
 ) {
     public Technology {
+        name = name != null ? name : "";
+        description = description != null ? description : "";
         unlockCost = unlockCost != null ? List.copyOf(unlockCost) : List.of();
         buyCost = buyCost != null ? List.copyOf(buyCost) : List.of();
         unlockResources = unlockResources != null ? List.copyOf(unlockResources) : List.of();
@@ -60,6 +69,8 @@ public record Technology(
         rewardItem = rewardItem != null ? List.copyOf(rewardItem) : List.of();
         requires = requires != null ? List.copyOf(requires) : List.of();
         position = position != null ? position : "";
+        raidChance = Math.max(0.0, Math.min(1.0, raidChance));
+        raidId = raidId != null ? raidId : "";
     }
 
     /**
@@ -141,6 +152,7 @@ public record Technology(
                     Codec.STRING.fieldOf("id").forGetter(Technology::id),
                     Codec.STRING.optionalFieldOf("era", "era_i").forGetter(Technology::era),
                     Codec.STRING.fieldOf("name").forGetter(Technology::name),
+                    Codec.STRING.optionalFieldOf("description", "").forGetter(Technology::description),
                     FarmRecipeUtils.ITEM_STACK_CODEC.fieldOf("icon").forGetter(Technology::icon),
                     FarmRecipeUtils.ITEM_STACK_CODEC.listOf().optionalFieldOf("unlockCost", List.of()).forGetter(Technology::unlockCost),
                     FarmRecipeUtils.ITEM_STACK_CODEC.listOf().optionalFieldOf("buyCost", List.of()).forGetter(Technology::buyCost),
@@ -150,7 +162,9 @@ public record Technology(
                     Codec.STRING.listOf().optionalFieldOf("requires", List.of()).forGetter(Technology::requires),
                     Codec.intRange(1, 8).optionalFieldOf("requiredTier", 1).forGetter(Technology::requiredTier),
                     Codec.STRING.optionalFieldOf("position", "").forGetter(Technology::position),
-                    FLEXIBLE_REPURCHASE.optionalFieldOf("repurchaseAble", 1).forGetter(Technology::repurchaseAble)
+                    FLEXIBLE_REPURCHASE.optionalFieldOf("repurchaseAble", 1).forGetter(Technology::repurchaseAble),
+                    Codec.doubleRange(0.0, 1.0).optionalFieldOf("raidChance", 0.0).forGetter(Technology::raidChance),
+                    Codec.STRING.optionalFieldOf("raidId", "").forGetter(Technology::raidId)
             ).apply(inst, Technology::new)
     );
 
@@ -159,6 +173,7 @@ public record Technology(
                 @Override
                 public Technology decode(RegistryFriendlyByteBuf buf) {
                     return new Technology(
+                            ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
@@ -171,7 +186,9 @@ public record Technology(
                             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
                             ByteBufCodecs.VAR_INT.decode(buf),
                             ByteBufCodecs.STRING_UTF8.decode(buf),
-                            ByteBufCodecs.VAR_INT.decode(buf)
+                            ByteBufCodecs.VAR_INT.decode(buf),
+                            ByteBufCodecs.DOUBLE.decode(buf),
+                            ByteBufCodecs.STRING_UTF8.decode(buf)
                     );
                 }
 
@@ -180,6 +197,7 @@ public record Technology(
                     ByteBufCodecs.STRING_UTF8.encode(buf, technology.id());
                     ByteBufCodecs.STRING_UTF8.encode(buf, technology.era());
                     ByteBufCodecs.STRING_UTF8.encode(buf, technology.name());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, technology.description());
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, technology.icon());
                     ItemStack.LIST_STREAM_CODEC.encode(buf, technology.unlockCost());
                     ItemStack.LIST_STREAM_CODEC.encode(buf, technology.buyCost());
@@ -190,6 +208,8 @@ public record Technology(
                     ByteBufCodecs.VAR_INT.encode(buf, technology.requiredTier());
                     ByteBufCodecs.STRING_UTF8.encode(buf, technology.position());
                     ByteBufCodecs.VAR_INT.encode(buf, technology.repurchaseAble());
+                    ByteBufCodecs.DOUBLE.encode(buf, technology.raidChance());
+                    ByteBufCodecs.STRING_UTF8.encode(buf, technology.raidId());
                 }
             };
 }

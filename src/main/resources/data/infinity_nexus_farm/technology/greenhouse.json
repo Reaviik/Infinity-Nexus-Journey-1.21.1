@@ -2,6 +2,7 @@
   "id": "greenhouse",
   "era": "era_i",
   "name": "Greenhouse",
+  "description": "Grows saplings into wood logs over time.",
   "icon": "infinity_nexus_farm:greenhouse",
   "repurchaseAble": 10000,
   "unlockCost": [

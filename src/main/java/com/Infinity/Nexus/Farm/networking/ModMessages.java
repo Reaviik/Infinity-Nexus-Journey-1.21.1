@@ -3,6 +3,7 @@ package com.Infinity.Nexus.Farm.networking;
 import com.Infinity.Nexus.Farm.networking.packet.CycleRecipePacket;
 import com.Infinity.Nexus.Farm.networking.packet.FarmActionPacket;
 import com.Infinity.Nexus.Farm.networking.packet.FarmHudSyncPacket;
+import com.Infinity.Nexus.Farm.networking.packet.FarmItemTransferPacket;
 import com.Infinity.Nexus.Farm.networking.packet.FarmRecipeUnlockSyncPacket;
 import com.Infinity.Nexus.Farm.networking.packet.FarmTechSyncPacket;
 import com.Infinity.Nexus.Farm.networking.packet.ManagerAutoCollectPacket;
@@ -87,6 +88,12 @@ public class ModMessages {
                 FarmRecipeUnlockSyncPacket.TYPE,
                 FarmRecipeUnlockSyncPacket.CODEC,
                 FarmRecipeUnlockSyncPacket::handleClient
+        );
+
+        registrar.playToClient(
+                FarmItemTransferPacket.TYPE,
+                FarmItemTransferPacket.CODEC,
+                FarmItemTransferPacket::handleClient
         );
     }
 

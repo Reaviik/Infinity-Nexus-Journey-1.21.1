@@ -1,6 +1,11 @@
 package com.Infinity.Nexus.Farm.config;
 
 import com.Infinity.Nexus.Farm.InfinityNexusFarm;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -73,6 +78,16 @@ public class ManagerConfig {
             .comment("Máximo de processos de catch-up executados por ciclo do manager (limita a carga por tick para não travar o servidor).")
             .defineInRange("catch_up_per_cycle", 5, 1, 1024);
 
+    // ---- Reparo do manager ----
+
+    private static final ModConfigSpec.ConfigValue<String> MANAGER_REPAIR_ITEM = BUILDER
+            .comment("Item usado para reparar o Farm Manager quando ele é destruído por uma raid. Era 1 usa cobre; nas eras seguintes troque pela moeda do tier.")
+            .define("manager_repair_item", "minecraft:copper_ingot");
+
+    private static final ModConfigSpec.IntValue MANAGER_REPAIR_COUNT = BUILDER
+            .comment("Quantidade do item de reparo necessária para reparar o Farm Manager.")
+            .defineInRange("manager_repair_count", 16, 1, Integer.MAX_VALUE);
+
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     public static volatile int tier2Threshold;
@@ -88,6 +103,9 @@ public class ManagerConfig {
     public static volatile int dropItemThreshold;
     public static volatile int catch_up_max_cycles;
     public static volatile int catch_up_per_cycle;
+
+    public static volatile String managerRepairItem;
+    public static volatile int managerRepairCount;
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent.Loading event) {
@@ -117,6 +135,21 @@ public class ManagerConfig {
         dropItemThreshold = DROP_ITEM_THRESHOLD.get();
         catch_up_max_cycles = CATCH_UP_MAX_CYCLES.get();
         catch_up_per_cycle = CATCH_UP_PER_CYCLE.get();
+
+        managerRepairItem = MANAGER_REPAIR_ITEM.get();
+        managerRepairCount = MANAGER_REPAIR_COUNT.get();
+    }
+
+    /**
+     * Custo de reparo do Farm Manager (item + quantidade definidos na config SERVER).
+     */
+    public static ItemStack getManagerRepairCost() {
+        ResourceLocation id = ResourceLocation.tryParse(managerRepairItem);
+        Item item = id != null ? BuiltInRegistries.ITEM.get(id) : null;
+        if (item == null || item == Items.AIR) {
+            return ItemStack.EMPTY;
+        }
+        return new ItemStack(item, managerRepairCount);
     }
 
     /**

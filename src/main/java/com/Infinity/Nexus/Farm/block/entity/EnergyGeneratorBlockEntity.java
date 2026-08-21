@@ -144,6 +144,7 @@ public class EnergyGeneratorBlockEntity extends BaseFarmBlockEntity {
                 long freeBuffer = ENERGY_CAPACITY - virtualEnergy;
                 if (recipe.generated() <= freeBuffer) {
                     consumeItem(managerInventory, recipe.fuel(), 1);
+                    notifyFuelConsumed(recipe);
                     virtualEnergy = Math.min(ENERGY_CAPACITY, virtualEnergy + recipe.generated());
                     lastEnergyGenerated = recipe.generated();
                     isWorking = true;
@@ -169,6 +170,25 @@ public class EnergyGeneratorBlockEntity extends BaseFarmBlockEntity {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
         return new FarmResult(null, null, true, "Energia gerada/transferida");
+    }
+
+    /**
+     * Animação visual: o combustível consumido do manager voa até o gerador
+     * (acumulado no scan do manager e enviado em batch).
+     */
+    private void notifyFuelConsumed(EnergyRecipe recipe) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        FarmManagerBlockEntity manager = findManager();
+        if (manager == null) {
+            return;
+        }
+        ItemStack fuel = FarmRecipeUtils.getItemFromIngredient(recipe.fuel(), 1);
+        if (fuel.isEmpty()) {
+            return;
+        }
+        manager.addToss(manager.getBlockPos(), worldPosition, fuel);
     }
 
     private boolean canReceiveEnergy(IEnergyStorage managerEnergy) {

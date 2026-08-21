@@ -2,6 +2,7 @@
   "id": "collect",
   "era": "era_ii",
   "name": "Coleta Manual",
+  "description": "Coleta manualmente os itens produzidos pelas farms conectadas.",
   "icon": "minecraft:hopper",
   "repurchaseAble": 0,
   "unlockCost": [

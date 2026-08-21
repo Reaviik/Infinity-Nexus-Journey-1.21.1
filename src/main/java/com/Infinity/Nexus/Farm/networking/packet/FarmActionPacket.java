@@ -52,7 +52,7 @@ public record FarmActionPacket(BlockPos managerPos, BlockPos farmPos, Action act
             if (!(managerBe instanceof FarmManagerBlockEntity manager)) return;
 
             if (!PacketValidation.canAccessManager(context, manager)) return;
-            if (!manager.isFarmConnected(packet.farmPos())) return;
+            if (!manager.isFarmBound(packet.farmPos())) return;
 
             BlockEntity farmBe = level.getBlockEntity(packet.farmPos());
             if (!(farmBe instanceof BaseFarmBlockEntity farm)) return;

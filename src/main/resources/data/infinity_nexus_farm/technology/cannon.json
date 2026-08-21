@@ -1,0 +1,25 @@
+{
+  "id": "cannon",
+  "era": "era_i",
+  "name": "Cannon",
+  "description": "Kill attakers with cannon balls in range 8 blocks",
+  "icon": "infinity_nexus_farm:cannon",
+  "repurchaseAble": 4,
+  "unlockCost": [
+    { "item": "infinity_nexus_farm:copper_coin", "count": 16 }
+  ],
+  "unlockResources": [],
+  "buyCost": [
+    { "item": "minecraft:iron_ingot", "count": 2 },
+    { "item": "infinity_nexus_farm:wood_log", "count": 6 }
+  ],
+  "buyResources": [],
+  "rewardItem": [
+    { "item": "infinity_nexus_farm:cannon", "count": 1 }
+  ],
+  "requires": [
+    "copper_golem_press"
+  ],
+  "requiredTier": 1,
+  "position": "2:7"
+}
